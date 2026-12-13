@@ -1,0 +1,192 @@
+/**
+ * Cloudflare Worker: YouTube Unlisted Livestream Status Endpoint
+ *
+ * Queries YouTube Data API v3 `liveBroadcasts.list` (broadcastStatus=active)
+ * using an OAuth 2.0 refresh token scoped to `youtube.readonly`, and caches
+ * the response at Cloudflare's edge for 60 seconds.
+ */
+
+const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const BROADCASTS_ENDPOINT =
+  "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,snippet,status&broadcastStatus=active";
+
+const CACHE_TTL_SECONDS = 60;
+const ERROR_CACHE_TTL_SECONDS = 15;
+
+// In-memory access token cache per Worker isolate
+let cachedAccessToken = null;
+let cachedAccessTokenExpiresAt = 0;
+
+function getCorsHeaders(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = (env.ALLOWED_ORIGINS || "*")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  let allowOrigin = "*";
+  if (!allowed.includes("*")) {
+    allowOrigin = allowed.includes(origin) ? origin : allowed[0] || "";
+  }
+
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    Vary: "Origin",
+  };
+}
+
+function jsonResponse(body, status, ttlSeconds, corsHeaders) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
+      ...corsHeaders,
+    },
+  });
+}
+
+async function getAccessToken(env) {
+  const now = Date.now();
+  // Reuse token if it has > 2 minutes left before expiry
+  if (cachedAccessToken && now < cachedAccessTokenExpiresAt - 120_000) {
+    return cachedAccessToken;
+  }
+
+  const params = new URLSearchParams({
+    client_id: env.YOUTUBE_CLIENT_ID,
+    client_secret: env.YOUTUBE_CLIENT_SECRET,
+    refresh_token: env.YOUTUBE_REFRESH_TOKEN,
+    grant_type: "refresh_token",
+  });
+
+  const res = await fetch(TOKEN_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: params.toString(),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`OAuth token refresh failed (${res.status}): ${text}`);
+  }
+
+  const data = await res.json();
+  cachedAccessToken = data.access_token;
+  cachedAccessTokenExpiresAt = now + (data.expires_in || 3600) * 1000;
+  return cachedAccessToken;
+}
+
+async function fetchActiveBroadcast(env) {
+  const accessToken = await getAccessToken(env);
+
+  const res = await fetch(BROADCASTS_ENDPOINT, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      Accept: "application/json",
+    },
+  });
+
+  // If token was unexpectedly revoked/expired, clear cache once and retry
+  if (res.status === 401) {
+    cachedAccessToken = null;
+    cachedAccessTokenExpiresAt = 0;
+    const retryToken = await getAccessToken(env);
+    const retryRes = await fetch(BROADCASTS_ENDPOINT, {
+      headers: {
+        Authorization: `Bearer ${retryToken}`,
+        Accept: "application/json",
+      },
+    });
+    if (!retryRes.ok) {
+      throw new Error(`YouTube API failed after retry (${retryRes.status})`);
+    }
+    return retryRes.json();
+  }
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`YouTube API failed (${res.status}): ${text}`);
+  }
+
+  return res.json();
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const corsHeaders = getCorsHeaders(request, env);
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders });
+    }
+
+    if (request.method !== "GET") {
+      return jsonResponse({ error: "Method not allowed" }, 405, 0, corsHeaders);
+    }
+
+    // Use Cloudflare edge cache keyed by a normalized URL so query params can't bust cache
+    const url = new URL(request.url);
+    const cacheKey = new Request(`${url.origin}${url.pathname}`, {
+      method: "GET",
+    });
+    const cache = caches.default;
+
+    const cached = await cache.match(cacheKey);
+    if (cached) {
+      // Re-attach dynamic CORS headers if Origin varies
+      const response = new Response(cached.body, cached);
+      Object.entries(corsHeaders).forEach(([k, v]) => response.headers.set(k, v));
+      return response;
+    }
+
+    try {
+      const data = await fetchActiveBroadcast(env);
+      const items = Array.isArray(data.items) ? data.items : [];
+
+      // Exclude "private" streams so private rehearsals/tests never leak to /sundaylive
+      const active = items.find(
+        (item) => item?.status?.privacyStatus !== "private"
+      );
+
+      const payload = active
+        ? {
+            live: true,
+            videoId: active.id,
+            title: active.snippet?.title || "Sunday Livestream",
+            privacyStatus: active.status?.privacyStatus || "unlisted",
+            checkedAt: new Date().toISOString(),
+          }
+        : {
+            live: false,
+            videoId: null,
+            title: null,
+            privacyStatus: null,
+            checkedAt: new Date().toISOString(),
+          };
+
+      const response = jsonResponse(
+        payload,
+        200,
+        CACHE_TTL_SECONDS,
+        corsHeaders
+      );
+      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      return response;
+    } catch (err) {
+      console.error("Livestream check error:", err);
+      return jsonResponse(
+        {
+          live: false,
+          videoId: null,
+          error: "Unable to check livestream status",
+          checkedAt: new Date().toISOString(),
+        },
+        502,
+        ERROR_CACHE_TTL_SECONDS,
+        corsHeaders
+      );
+    }
+  },
+};

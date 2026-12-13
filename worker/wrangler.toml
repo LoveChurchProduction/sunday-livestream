@@ -1,0 +1,8 @@
+name = "sunday-livestream-worker"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Optional: restrict CORS to your site and Framer preview domains, e.g.:
+# ALLOWED_ORIGINS = "https://lovechurch.co,https://www.lovechurch.co"
+ALLOWED_ORIGINS = "*"
