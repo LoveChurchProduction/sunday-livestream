@@ -7,8 +7,10 @@
  */
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
-const BROADCASTS_ENDPOINT =
+const ACTIVE_BROADCASTS_ENDPOINT =
   "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,snippet,status&broadcastStatus=active";
+const COMPLETED_BROADCASTS_ENDPOINT =
+  "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,snippet,status&broadcastStatus=completed&maxResults=10";
 
 const CACHE_TTL_SECONDS = 60;
 const ERROR_CACHE_TTL_SECONDS = 15;
@@ -79,10 +81,10 @@ async function getAccessToken(env) {
   return cachedAccessToken;
 }
 
-async function fetchActiveBroadcast(env) {
+async function fetchBroadcasts(env, endpoint) {
   const accessToken = await getAccessToken(env);
 
-  const res = await fetch(BROADCASTS_ENDPOINT, {
+  const res = await fetch(endpoint, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: "application/json",
@@ -94,7 +96,7 @@ async function fetchActiveBroadcast(env) {
     cachedAccessToken = null;
     cachedAccessTokenExpiresAt = 0;
     const retryToken = await getAccessToken(env);
-    const retryRes = await fetch(BROADCASTS_ENDPOINT, {
+    const retryRes = await fetch(endpoint, {
       headers: {
         Authorization: `Bearer ${retryToken}`,
         Accept: "application/json",
@@ -112,6 +114,37 @@ async function fetchActiveBroadcast(env) {
   }
 
   return res.json();
+}
+
+function pickLatestCompleted(items) {
+  const eligible = items.filter(
+    (item) => item?.status?.privacyStatus !== "private"
+  );
+  if (eligible.length === 0) return null;
+
+  eligible.sort((a, b) => {
+    const timeA = Date.parse(
+      a.snippet?.actualEndTime ||
+        a.snippet?.actualStartTime ||
+        a.snippet?.publishedAt ||
+        0
+    );
+    const timeB = Date.parse(
+      b.snippet?.actualEndTime ||
+        b.snippet?.actualStartTime ||
+        b.snippet?.publishedAt ||
+        0
+    );
+    return timeB - timeA;
+  });
+
+  const latest = eligible[0];
+  return {
+    videoId: latest.id,
+    title: latest.snippet?.title || "Previous Livestream",
+    endedAt: latest.snippet?.actualEndTime || null,
+    privacyStatus: latest.status?.privacyStatus || "unlisted",
+  };
 }
 
 export default {
@@ -142,7 +175,7 @@ export default {
     }
 
     try {
-      const data = await fetchActiveBroadcast(env);
+      const data = await fetchBroadcasts(env, ACTIVE_BROADCASTS_ENDPOINT);
       const items = Array.isArray(data.items) ? data.items : [];
 
       // Exclude "private" streams so private rehearsals/tests never leak to /sundaylive
@@ -150,12 +183,25 @@ export default {
         (item) => item?.status?.privacyStatus !== "private"
       );
 
+      let fallback = null;
+      if (!active) {
+        const completedData = await fetchBroadcasts(
+          env,
+          COMPLETED_BROADCASTS_ENDPOINT
+        );
+        const completedItems = Array.isArray(completedData.items)
+          ? completedData.items
+          : [];
+        fallback = pickLatestCompleted(completedItems);
+      }
+
       const payload = active
         ? {
             live: true,
             videoId: active.id,
             title: active.snippet?.title || "Sunday Livestream",
             privacyStatus: active.status?.privacyStatus || "unlisted",
+            fallback: null,
             checkedAt: new Date().toISOString(),
           }
         : {
@@ -163,6 +209,7 @@ export default {
             videoId: null,
             title: null,
             privacyStatus: null,
+            fallback,
             checkedAt: new Date().toISOString(),
           };
 

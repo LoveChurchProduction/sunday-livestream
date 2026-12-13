@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Previous completed livestream fallback (`fallback.videoId`) in `worker/src/index.js` when no stream is currently active (excluding `private` broadcasts).
+- `Fallback Replay` and `Replay Badge` property controls in `framer/SundayLivestream.tsx` to display the most recent completed livestream when offline, while continuing to poll for the next live stream.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

@@ -1,10 +1,17 @@
 import * as React from "react"
 import { addPropertyControls, ControlType } from "framer"
 
+interface FallbackStream {
+    videoId: string
+    title?: string | null
+    endedAt?: string | null
+}
+
 interface StreamStatus {
     live: boolean
     videoId: string | null
     title?: string | null
+    fallback?: FallbackStream | null
     checkedAt?: string
 }
 
@@ -12,6 +19,8 @@ interface Props {
     endpointUrl: string
     pollIntervalSeconds: number
     autoplayWhenLive: boolean
+    showPreviousWhenOffline: boolean
+    replayBadgeText: string
     offlineTitle: string
     offlineSubtitle: string
     backgroundColor: string
@@ -31,6 +40,8 @@ export default function SundayLivestream(props: Props) {
         endpointUrl,
         pollIntervalSeconds,
         autoplayWhenLive,
+        showPreviousWhenOffline,
+        replayBadgeText,
         offlineTitle,
         offlineSubtitle,
         backgroundColor,
@@ -58,11 +69,12 @@ export default function SundayLivestream(props: Props) {
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data: StreamStatus = await res.json()
             setStatus((prev) => {
-                // Avoid unnecessary iframe reloads if the videoId hasn't changed
+                // Avoid unnecessary iframe reloads if active/fallback video hasn't changed
                 if (
                     prev &&
                     prev.live === data.live &&
-                    prev.videoId === data.videoId
+                    prev.videoId === data.videoId &&
+                    prev.fallback?.videoId === data.fallback?.videoId
                 ) {
                     return prev
                 }
@@ -139,6 +151,56 @@ export default function SundayLivestream(props: Props) {
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
                 />
+            </div>
+        )
+    }
+
+    if (showPreviousWhenOffline && status?.fallback?.videoId) {
+        const replayParams = new URLSearchParams({
+            rel: "0",
+            modestbranding: "1",
+            playsinline: "1",
+        })
+        const replayUrl = `https://www.youtube.com/embed/${encodeURIComponent(
+            status.fallback.videoId
+        )}?${replayParams.toString()}`
+
+        return (
+            <div style={containerStyle}>
+                <iframe
+                    key={status.fallback.videoId}
+                    src={replayUrl}
+                    title={status.fallback.title || "Previous Livestream"}
+                    style={{
+                        position: "absolute",
+                        inset: 0,
+                        width: "100%",
+                        height: "100%",
+                        border: 0,
+                    }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                />
+                {replayBadgeText ? (
+                    <div
+                        style={{
+                            position: "absolute",
+                            top: 12,
+                            left: 12,
+                            padding: "6px 12px",
+                            borderRadius: 999,
+                            backgroundColor: "rgba(17, 24, 39, 0.85)",
+                            color: "#F9FAFB",
+                            fontSize: 12,
+                            fontWeight: 600,
+                            letterSpacing: "0.03em",
+                            pointerEvents: "none",
+                            backdropFilter: "blur(6px)",
+                        }}
+                    >
+                        {replayBadgeText}
+                    </div>
+                ) : null}
             </div>
         )
     }
@@ -246,6 +308,17 @@ addPropertyControls(SundayLivestream, {
         type: ControlType.Boolean,
         title: "Autoplay (Muted)",
         defaultValue: true,
+    },
+    showPreviousWhenOffline: {
+        type: ControlType.Boolean,
+        title: "Fallback Replay",
+        defaultValue: true,
+    },
+    replayBadgeText: {
+        type: ControlType.String,
+        title: "Replay Badge",
+        defaultValue: "Last Livestream Replay",
+        hidden: (props) => !props.showPreviousWhenOffline,
     },
     offlineTitle: {
         type: ControlType.String,

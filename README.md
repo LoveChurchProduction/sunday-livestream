@@ -3,25 +3,26 @@
 Automatically embeds your **Unlisted** YouTube livestream on `https://lovechurch.co/sundaylive` as soon as your Blackmagic Web Presenter 4K goes live—without manually editing Framer each week.
 
 ## How It Works
-1. **Cloudflare Worker (`worker/`)**: Calls YouTube's `liveBroadcasts.list` (`broadcastStatus=active`) using a read-only OAuth 2.0 refresh token (`youtube.readonly`) and caches the result at Cloudflare's edge for **60 seconds**.
-2. **Framer Code Component (`framer/SundayLivestream.tsx`)**: Polls the Worker on `/sundaylive`. When live, it embeds the active Unlisted stream automatically; when offline, it displays a clean placeholder with a "Check Again" button.
+1. **Cloudflare Worker (`worker/`)**: Calls YouTube's `liveBroadcasts.list` (`broadcastStatus=active`, and `broadcastStatus=completed` when offline) using a read-only OAuth 2.0 refresh token (`youtube.readonly`) and caches the result at Cloudflare's edge for **60 seconds**.
+2. **Framer Code Component (`framer/SundayLivestream.tsx`)**: Polls the Worker on `/sundaylive`. When live, it embeds the active Unlisted stream automatically; when offline, it falls back to your most recent completed livestream (or a clean offline card).
 
 ---
 
 ## Step 1: Set Up Google Cloud OAuth (Read-Only)
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/) signed in with your **Google Workspace for Nonprofits** account.
-2. Create a new project (e.g., `lovechurch-livestream`).
+2. [Create a new project](https://console.cloud.google.com/projectcreate) (e.g., `lovechurch-livestream`).
 3. Enable the **YouTube Data API v3**:
-   * Go to **APIs & Services -> Library**, search for **YouTube Data API v3**, and click **Enable**.
+   * Open the [YouTube Data API v3 Library page](https://console.cloud.google.com/apis/library/youtube.googleapis.com) and click **Enable**.
 4. Configure the **OAuth Consent Screen**:
-   * Go to **Google Auth Platform -> Branding / Audience** (or **APIs & Services -> OAuth consent screen**).
-   * Select **Internal** as the User Type (available on Google Workspace—this keeps the app private to your org and prevents refresh tokens from expiring every 7 days).
-   * Fill in App Name (e.g., `Sunday Livestream Embed`) and your support email.
-   * Under **Data Access / Scopes**, add only:
+   * Open [Google Auth Platform -> Branding](https://console.cloud.google.com/auth/branding), fill in App Name (e.g., `Sunday Livestream Embed`) and your support email.
+   * Open [Google Auth Platform -> Audience](https://console.cloud.google.com/auth/audience) and set **User Type** to **Internal** (Google Workspace only).
+     * This scopes the OAuth app strictly to users inside your Google Workspace organization, skips Google's external app verification, and prevents refresh tokens from expiring every 7 days.
+   * Open [Google Auth Platform -> Data Access](https://console.cloud.google.com/auth/scopes), click **Add or remove scopes**, and add **only**:
      `https://www.googleapis.com/auth/youtube.readonly`
+     *(Read-only YouTube access—cannot upload, edit, delete, or access Gmail/Drive/Calendar. For extra least-privilege, you can authorize Step 2 using a dedicated Workspace user that only has YouTube channel Manager/Viewer permissions rather than a Super Admin.)*
 5. Create an **OAuth Client ID**:
-   * Go to **Clients -> Create Client** (or **Credentials -> Create Credentials -> OAuth client ID**).
+   * Open [Google Auth Platform -> Clients](https://console.cloud.google.com/auth/clients) and click **Create Client**.
    * Application type: **Web application**
    * Name: `Livestream Token Helper`
    * Authorized redirect URIs: add `http://localhost:3000/callback`
@@ -31,7 +32,7 @@ Automatically embeds your **Unlisted** YouTube livestream on `https://lovechurch
 
 ## Step 2: Generate the Refresh Token
 
-Requires **Node.js 18+** (no `npm install` needed).
+Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step 2 uses only built-in Node APIs (`npm install` is only needed in Step 3 for Wrangler).
 
 1. From the root of this repo, run:
    ```bash
@@ -47,14 +48,25 @@ Requires **Node.js 18+** (no `npm install` needed).
 ## Step 3: Deploy the Cloudflare Worker
 
 1. Create a free [Cloudflare](https://dash.cloudflare.com/) account if you don't have one.
-2. Install Wrangler dependencies and log in:
+2. Create a **scoped Cloudflare API Token** (preferable to `wrangler login`, which requests broad OAuth permissions):
+   * In the [Cloudflare Dashboard](https://dash.cloudflare.com/profile/api-tokens), go to **My Profile -> API Tokens -> Create Token -> Create Custom Token**.
+   * Grant only:
+     * **Account -> Account Settings -> Read**
+     * **Account -> Workers Scripts -> Edit**
+     * *(Optional, for `npx wrangler tail`)* **Account -> Workers Tail -> Read**
+   * Scope **Account Resources** to your account, create the token, and set it in your terminal session:
+     * **macOS (`zsh` / `bash`):**
+       ```bash
+       export CLOUDFLARE_API_TOKEN="your-scoped-api-token"
+       ```
+     * **Windows (PowerShell):**
+       ```powershell
+       $env:CLOUDFLARE_API_TOKEN = "your-scoped-api-token"
+       ```
+3. Install dependencies and store your YouTube OAuth credentials as encrypted Worker secrets:
    ```bash
    cd worker
    npm install
-   npx wrangler login
-   ```
-3. Store your OAuth credentials as encrypted Worker secrets:
-   ```bash
    npx wrangler secret put YOUTUBE_CLIENT_ID
    npx wrangler secret put YOUTUBE_CLIENT_SECRET
    npx wrangler secret put YOUTUBE_REFRESH_TOKEN
@@ -71,29 +83,36 @@ Requires **Node.js 18+** (no `npm install` needed).
      "videoId": null,
      "title": null,
      "privacyStatus": null,
+     "fallback": {
+       "videoId": "PREVIOUS_VIDEO_ID",
+       "title": "Last Sunday Service",
+       "endedAt": "2026-12-06T17:15:00Z",
+       "privacyStatus": "unlisted"
+     },
      "checkedAt": "2026-12-13T16:15:00.000Z"
    }
    ```
 
-*(Optional)* Once tested, you can lock down CORS in `worker/wrangler.toml` by changing `ALLOWED_ORIGINS = "*"` to `ALLOWED_ORIGINS = "https://lovechurch.co,https://www.lovechurch.co"` and running `npx wrangler deploy` again (note: Framer's in-editor preview uses a `framercanvas.com` origin, so keep `*` if you want live previews inside the Framer editor).
+*(Optional)* Once tested, you can lock down CORS in [`worker/wrangler.toml`](worker/wrangler.toml) by changing `ALLOWED_ORIGINS = "*"` to `ALLOWED_ORIGINS = "https://lovechurch.co,https://www.lovechurch.co"` and running `npx wrangler deploy` again (note: Framer's in-editor preview uses a `framercanvas.com` origin, so keep `*` if you want live previews inside the Framer editor).
 
 ---
 
 ## Step 4: Add the Component in Framer
 
-1. Open your Framer project and go to the **Assets** panel -> **Code** -> click **+** to create a new Code File named `SundayLivestream`.
+1. Open your project in [Framer](https://framer.com/projects) and go to the **Assets** panel -> **Code** -> click **+** to create a new Code File named `SundayLivestream`.
 2. Replace the default code with the entire contents of [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) and save (`Ctrl+S` / `Cmd+S`).
-3. Open your `/sundaylive` page, remove the old manual YouTube Embed, and drag **SundayLivestream** onto the canvas.
+3. Create a test page `/sundaylive-test` (or duplicate your `/sundaylive` page) so you don't disrupt the live page while testing, and drag **SundayLivestream** onto the canvas.
 4. Set its width to fill your player container (the component automatically maintains a `16:9` aspect ratio).
 5. In Framer's right-hand properties panel:
    * **Worker URL**: Paste your `https://sunday-livestream-worker.<your-subdomain>.workers.dev` URL.
-   * Customize **Offline Title**, **Offline Subtitle**, colors, and **Poll Interval** (default `60` seconds).
-6. **Publish** your Framer site.
+   * Configure **Fallback Replay** (on by default), **Replay Badge**, **Offline Title/Subtitle**, colors, and **Poll Interval** (default `60` seconds).
+6. **Publish** your Framer site and verify `/sundaylive-test` before replacing the embed on `/sundaylive`.
 
 ---
 
 ## Step 5: Test Before Sunday
 
-1. Start an **Unlisted** test stream from your Blackmagic Web Presenter 4K (note: the Worker intentionally ignores **Private** streams so private rehearsals don't appear on `/sundaylive`).
-2. Wait up to 60 seconds (the edge cache TTL) and load `/sundaylive`—the YouTube player will appear automatically.
-3. Stop the test stream; within ~60 seconds, `/sundaylive` will return to the offline state.
+1. Start an **Unlisted** test stream from your Blackmagic Web Presenter 4K and confirm it is live in [YouTube Studio](https://studio.youtube.com/) (note: the Worker intentionally ignores **Private** streams so private rehearsals don't appear on `/sundaylive-test` or `/sundaylive`).
+2. Wait up to 60 seconds (the edge cache TTL) and open [lovechurch.co/sundaylive-test](https://lovechurch.co/sundaylive-test)—the YouTube player will appear automatically.
+3. Stop the test stream; within ~60 seconds, [lovechurch.co/sundaylive-test](https://lovechurch.co/sundaylive-test) will switch to the completed stream replay (or offline state).
+4. Once verified, replace the manual embed on [lovechurch.co/sundaylive](https://lovechurch.co/sundaylive) with **SundayLivestream** and republish.
