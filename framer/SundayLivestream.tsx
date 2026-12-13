@@ -21,12 +21,108 @@ interface Props {
     autoplayWhenLive: boolean
     showPreviousWhenOffline: boolean
     replayBadgeText: string
+    showCountdown: boolean
+    serviceTimesLabel: string
     offlineTitle: string
     offlineSubtitle: string
     backgroundColor: string
     textColor: string
     accentColor: string
     borderRadius: number
+}
+
+const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
+const ET_TIMEZONE = "America/New_York"
+
+function getZonedParts(date: Date, timeZone: string) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+    }).formatToParts(date)
+
+    const map: Record<string, string> = {}
+    for (const p of parts) {
+        if (p.type !== "literal") map[p.type] = p.value
+    }
+
+    return {
+        year: Number(map.year),
+        month: Number(map.month),
+        day: Number(map.day),
+        weekday: map.weekday,
+        hour: Number(map.hour) % 24,
+        minute: Number(map.minute),
+        second: Number(map.second),
+    }
+}
+
+function easternWallTimeToUtcMs(
+    year: number,
+    month: number,
+    day: number,
+    hour: number,
+    minute: number
+): number {
+    // Start with EST (UTC-5) estimate, then adjust for EDT/EST via Intl
+    let utcMs = Date.UTC(year, month - 1, day, hour + 5, minute, 0)
+    const actual = getZonedParts(new Date(utcMs), ET_TIMEZONE)
+    const diffMinutes =
+        (actual.hour - hour) * 60 + (actual.minute - minute)
+    utcMs -= diffMinutes * 60_000
+    return utcMs
+}
+
+function getNextSundayServiceMs(nowMs: number): number {
+    const weekdayIndex: Record<string, number> = {
+        Sun: 0,
+        Mon: 1,
+        Tue: 2,
+        Wed: 3,
+        Thu: 4,
+        Fri: 5,
+        Sat: 6,
+    }
+
+    const nowEt = getZonedParts(new Date(nowMs), ET_TIMEZONE)
+    const todayIdx = weekdayIndex[nowEt.weekday] ?? 0
+    const daysUntilSunday = (7 - todayIdx) % 7
+
+    // Check this Sunday (today if Sunday) and next Sunday (+7 days)
+    for (const dayOffset of [daysUntilSunday, daysUntilSunday + 7]) {
+        const ref = new Date(
+            Date.UTC(nowEt.year, nowEt.month - 1, nowEt.day + dayOffset)
+        )
+        const y = ref.getUTCFullYear()
+        const m = ref.getUTCMonth() + 1
+        const d = ref.getUTCDate()
+
+        for (const hour of SERVICE_HOURS_ET) {
+            const candidateMs = easternWallTimeToUtcMs(y, m, d, hour, 0)
+            if (candidateMs > nowMs) return candidateMs
+        }
+    }
+
+    return nowMs + 7 * 24 * 60 * 60 * 1000
+}
+
+function formatCountdown(msRemaining: number): string {
+    const totalSeconds = Math.max(0, Math.floor(msRemaining / 1000))
+    const days = Math.floor(totalSeconds / 86400)
+    const hours = Math.floor((totalSeconds % 86400) / 3600)
+    const minutes = Math.floor((totalSeconds % 3600) / 60)
+    const seconds = totalSeconds % 60
+
+    const pad = (n: number) => String(n).padStart(2, "0")
+    if (days > 0) return `${days}d ${hours}h ${pad(minutes)}m ${pad(seconds)}s`
+    if (hours > 0) return `${hours}h ${pad(minutes)}m ${pad(seconds)}s`
+    return `${minutes}m ${pad(seconds)}s`
 }
 
 /**
@@ -42,6 +138,8 @@ export default function SundayLivestream(props: Props) {
         autoplayWhenLive,
         showPreviousWhenOffline,
         replayBadgeText,
+        showCountdown,
+        serviceTimesLabel,
         offlineTitle,
         offlineSubtitle,
         backgroundColor,
@@ -53,6 +151,7 @@ export default function SundayLivestream(props: Props) {
     const [status, setStatus] = React.useState<StreamStatus | null>(null)
     const [loading, setLoading] = React.useState<boolean>(true)
     const [checking, setChecking] = React.useState<boolean>(false)
+    const [nowMs, setNowMs] = React.useState<number>(() => Date.now())
 
     const fetchStatus = React.useCallback(async () => {
         if (!endpointUrl || !endpointUrl.startsWith("http")) {
@@ -95,6 +194,18 @@ export default function SundayLivestream(props: Props) {
         const timer = setInterval(fetchStatus, intervalMs)
         return () => clearInterval(timer)
     }, [fetchStatus, pollIntervalSeconds])
+
+    const showingOfflineCard =
+        !loading &&
+        !(status?.live && status.videoId) &&
+        !(showPreviousWhenOffline && status?.fallback?.videoId)
+
+    React.useEffect(() => {
+        if (!showCountdown || !showingOfflineCard) return
+        setNowMs(Date.now())
+        const tick = setInterval(() => setNowMs(Date.now()), 1000)
+        return () => clearInterval(tick)
+    }, [showCountdown, showingOfflineCard])
 
     const containerStyle: React.CSSProperties = {
         width: "100%",
@@ -205,6 +316,11 @@ export default function SundayLivestream(props: Props) {
         )
     }
 
+    const nextServiceMs = showCountdown ? getNextSundayServiceMs(nowMs) : 0
+    const countdownText = showCountdown
+        ? formatCountdown(nextServiceMs - nowMs)
+        : ""
+
     return (
         <div style={containerStyle}>
             <div
@@ -253,6 +369,45 @@ export default function SundayLivestream(props: Props) {
                 >
                     {offlineTitle}
                 </h2>
+
+                {showCountdown ? (
+                    <div
+                        style={{
+                            padding: "10px 18px",
+                            borderRadius: 10,
+                            backgroundColor: "rgba(255, 255, 255, 0.06)",
+                            border: "1px solid rgba(255, 255, 255, 0.12)",
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 4,
+                        }}
+                    >
+                        <span
+                            style={{
+                                fontSize: 11,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.06em",
+                                opacity: 0.7,
+                            }}
+                        >
+                            Next Service In
+                        </span>
+                        <span
+                            style={{
+                                fontSize: "clamp(18px, 2.6vw, 24px)",
+                                fontWeight: 700,
+                                fontVariantNumeric: "tabular-nums",
+                            }}
+                        >
+                            {countdownText}
+                        </span>
+                        {serviceTimesLabel ? (
+                            <span style={{ fontSize: 12, opacity: 0.75 }}>
+                                {serviceTimesLabel}
+                            </span>
+                        ) : null}
+                    </div>
+                ) : null}
 
                 <p
                     style={{
@@ -319,6 +474,17 @@ addPropertyControls(SundayLivestream, {
         title: "Replay Badge",
         defaultValue: "Last Livestream Replay",
         hidden: (props) => !props.showPreviousWhenOffline,
+    },
+    showCountdown: {
+        type: ControlType.Boolean,
+        title: "Sunday Countdown",
+        defaultValue: true,
+    },
+    serviceTimesLabel: {
+        type: ControlType.String,
+        title: "Service Times",
+        defaultValue: "Sundays at 9:00 AM & 11:00 AM ET",
+        hidden: (props) => !props.showCountdown,
     },
     offlineTitle: {
         type: ControlType.String,

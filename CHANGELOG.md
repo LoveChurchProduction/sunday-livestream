@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Filtered out completed broadcasts shorter than 10 minutes (or missing start/end timestamps) from the replay fallback in `worker/src/index.js` so brief encoder tests do not overwrite the previous service.
 
 ### Added
+- Live countdown to the next Sunday service (9:00 AM and 11:00 AM Eastern Time, DST-aware) in `framer/SundayLivestream.tsx` when the offline card is shown.
 - Previous completed livestream fallback (`fallback.videoId`) in `worker/src/index.js` when no stream is currently active (excluding `private` broadcasts).
 - `Fallback Replay` and `Replay Badge` property controls in `framer/SundayLivestream.tsx` to display the most recent completed livestream when offline, while continuing to poll for the next live stream.
 
