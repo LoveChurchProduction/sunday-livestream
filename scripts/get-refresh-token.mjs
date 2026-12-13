@@ -9,6 +9,7 @@
 
 import { spawn } from "node:child_process";
 import http from "node:http";
+import path from "node:path";
 import { platform } from "node:process";
 import { promptInput, verifyYouTubeOAuth } from "./check-youtube-oauth.mjs";
 
@@ -16,6 +17,25 @@ const PORT = 3000;
 const REDIRECT_URI = `http://localhost:${PORT}/callback`;
 const SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
 
+function putWranglerSecret(key, value, cloudflareToken) {
+  return new Promise((resolve, reject) => {
+    const npxBin = platform === "win32" ? "npx.cmd" : "npx";
+    const child = spawn(npxBin, ["wrangler", "secret", "put", key], {
+      cwd: path.join(process.cwd(), "worker"),
+      env: { ...process.env, CLOUDFLARE_API_TOKEN: cloudflareToken },
+      stdio: ["pipe", "inherit", "inherit"],
+    });
+
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`wrangler secret put ${key} exited with code ${code}`));
+    });
+
+    child.stdin.write(`${value}\n`);
+    child.stdin.end();
+  });
+}
 function openBrowser(url) {
   try {
     const command =
@@ -117,16 +137,39 @@ async function main() {
         refreshToken: tokenData.refresh_token,
       });
 
-      console.log("\nSave these three values as Cloudflare Worker secrets:\n");
-      console.log(`YOUTUBE_CLIENT_ID:     ${clientId}`);
-      console.log(`YOUTUBE_CLIENT_SECRET: ${clientSecret}`);
-      console.log(`YOUTUBE_REFRESH_TOKEN: ${tokenData.refresh_token}`);
-      console.log(
-        "\nRun inside worker/:\n" +
-          "  npx wrangler secret put YOUTUBE_CLIENT_ID\n" +
-          "  npx wrangler secret put YOUTUBE_CLIENT_SECRET\n" +
-          "  npx wrangler secret put YOUTUBE_REFRESH_TOKEN\n"
+      const answer = await promptInput(
+        "\nPush secrets to Cloudflare Worker now? (y/N): "
       );
+      if (/^y(es)?$/i.test(answer)) {
+        const cfToken =
+          (process.env.CLOUDFLARE_API_TOKEN || "").trim() ||
+          (await promptInput("Enter CLOUDFLARE_API_TOKEN: ", { mask: true }));
+
+        if (!cfToken) {
+          throw new Error("CLOUDFLARE_API_TOKEN is required to push secrets.");
+        }
+
+        for (const [key, val] of [
+          ["YOUTUBE_CLIENT_ID", clientId],
+          ["YOUTUBE_CLIENT_SECRET", clientSecret],
+          ["YOUTUBE_REFRESH_TOKEN", tokenData.refresh_token],
+        ]) {
+          console.log(`\nUploading ${key}...`);
+          await putWranglerSecret(key, val, cfToken);
+        }
+        console.log("\nAll 3 secrets uploaded to Cloudflare Worker.");
+      } else {
+        console.log("\nSave these three values as Cloudflare Worker secrets:\n");
+        console.log(`YOUTUBE_CLIENT_ID:     ${clientId}`);
+        console.log(`YOUTUBE_CLIENT_SECRET: ${clientSecret}`);
+        console.log(`YOUTUBE_REFRESH_TOKEN: ${tokenData.refresh_token}`);
+        console.log(
+          "\nRun inside worker/:\n" +
+            "  npx wrangler secret put YOUTUBE_CLIENT_ID\n" +
+            "  npx wrangler secret put YOUTUBE_CLIENT_SECRET\n" +
+            "  npx wrangler secret put YOUTUBE_REFRESH_TOKEN\n"
+        );
+      }
 
       server.close();
       process.exit(0);

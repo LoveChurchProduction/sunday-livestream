@@ -49,11 +49,12 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
 
 1. Create a free [Cloudflare](https://dash.cloudflare.com/) account if you don't have one.
 2. Create a **scoped Cloudflare API Token** (preferable to `wrangler login`, which requests broad OAuth permissions):
-   * In the [Cloudflare Dashboard](https://dash.cloudflare.com/profile/api-tokens), go to **My Profile -> API Tokens -> Create Token -> Create Custom Token**.
-   * Grant only:
+   * Open this pre-filled [Create Scoped Cloudflare API Token](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_tail%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*) link (or go to [Cloudflare API Tokens](https://dash.cloudflare.com/profile/api-tokens) -> **Create Token -> Create Custom Token**).
+   * Name it with today's ISO date (e.g., `Sunday Livestream Deploy YYYY-MM-DD`).
+   * Verify it grants only:
      * **Account -> Account Settings -> Read**
      * **Account -> Workers Scripts -> Edit**
-     * *(Optional, for `npx wrangler tail`)* **Account -> Workers Tail -> Read**
+     * **Account -> Workers Tail -> Read** *(allows `npx wrangler tail`)*
    * Scope **Account Resources** to your account, create the token, and set it in your terminal session:
      * **macOS (`zsh` / `bash`):**
        ```bash
@@ -116,3 +117,9 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
 2. Wait up to 60 seconds (the edge cache TTL) and open [lovechurch.co/sundaylive-test](https://lovechurch.co/sundaylive-test)—the YouTube player will appear automatically.
 3. Stop the test stream; within ~60 seconds, [lovechurch.co/sundaylive-test](https://lovechurch.co/sundaylive-test) will switch to the completed stream replay (or offline state).
 4. Once verified, replace the manual embed on [lovechurch.co/sundaylive](https://lovechurch.co/sundaylive) with **SundayLivestream** and republish.
+
+---
+
+## Maintenance & Secret Rotation
+
+See [docs/SECRET_ROTATION.md](docs/SECRET_ROTATION.md) for step-by-step instructions on rotating `YOUTUBE_REFRESH_TOKEN` and `CLOUDFLARE_API_TOKEN`.
