@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 - In-flight request coalescing in `worker/src/index.js` so concurrent cache misses within the same Worker isolate share a single YouTube API call.
 - GitHub Actions `Release` workflow (`.github/workflows/release.yml`) and `scripts/prepare-release.mjs` to promote `[Unreleased]` entries, update Keep a Changelog comparison links, sync `package.json` versions, tag `vX.Y.Z`, and publish a GitHub Release.
@@ -37,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.2.0...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/LoveChurchProduction/sunday-livestream/releases/tag/v0.1.0
