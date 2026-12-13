@@ -9,8 +9,8 @@
 
 import { spawn } from "node:child_process";
 import http from "node:http";
-import readline from "node:readline/promises";
-import { platform, stdin as input, stdout as output } from "node:process";
+import { platform } from "node:process";
+import { promptInput, verifyYouTubeOAuth } from "./check-youtube-oauth.mjs";
 
 const PORT = 3000;
 const REDIRECT_URI = `http://localhost:${PORT}/callback`;
@@ -37,16 +37,12 @@ function openBrowser(url) {
 }
 
 async function main() {
-  const rl = readline.createInterface({ input, output });
-
   const clientId =
-    process.env.YOUTUBE_CLIENT_ID ||
-    (await rl.question("Enter Google OAuth Client ID: ")).trim();
+    (process.env.YOUTUBE_CLIENT_ID || "").trim() ||
+    (await promptInput("Enter Google OAuth Client ID: "));
   const clientSecret =
-    process.env.YOUTUBE_CLIENT_SECRET ||
-    (await rl.question("Enter Google OAuth Client Secret: ")).trim();
-
-  rl.close();
+    (process.env.YOUTUBE_CLIENT_SECRET || "").trim() ||
+    (await promptInput("Enter Google OAuth Client Secret: ", { mask: true }));
 
   if (!clientId || !clientSecret) {
     console.error("Client ID and Client Secret are required.");
@@ -114,6 +110,13 @@ async function main() {
 
       console.log("=== SUCCESS ===");
       console.log("Scope granted:", tokenData.scope);
+
+      await verifyYouTubeOAuth({
+        clientId,
+        clientSecret,
+        refreshToken: tokenData.refresh_token,
+      });
+
       console.log("\nSave these three values as Cloudflare Worker secrets:\n");
       console.log(`YOUTUBE_CLIENT_ID:     ${clientId}`);
       console.log(`YOUTUBE_CLIENT_SECRET: ${clientSecret}`);
