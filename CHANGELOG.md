@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Added dynamic edge cache TTL in `worker/src/index.js`: 15 seconds on Sundays from 6:00 AM–1:00 PM ET, 60 seconds for the rest of Sunday, and 5 minutes (300s) Monday–Saturday.
 - Filtered out completed broadcasts shorter than 10 minutes (or missing start/end timestamps) from the replay fallback in `worker/src/index.js` so brief encoder tests do not overwrite the previous service.
 
 ### Added

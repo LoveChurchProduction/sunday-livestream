@@ -12,9 +12,42 @@ const ACTIVE_BROADCASTS_ENDPOINT =
 const COMPLETED_BROADCASTS_ENDPOINT =
   "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,snippet,status&broadcastStatus=completed&maxResults=10";
 
-const CACHE_TTL_SECONDS = 60;
+const SUNDAY_SERVICE_CACHE_TTL_SECONDS = 15; // Sun 6:00 AM - 1:00 PM ET
+const SUNDAY_OFFPEAK_CACHE_TTL_SECONDS = 60; // Rest of Sunday
+const WEEKDAY_CACHE_TTL_SECONDS = 300; // Mon - Sat (5 minutes)
 const ERROR_CACHE_TTL_SECONDS = 15;
 const MIN_REPLAY_DURATION_MS = 10 * 60 * 1000; // Ignore test streams shorter than 10 minutes
+const ET_TIMEZONE = "America/New_York";
+
+function getCacheTtlSeconds(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: ET_TIMEZONE,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== "literal") map[p.type] = p.value;
+  }
+
+  if (map.weekday !== "Sun") {
+    return WEEKDAY_CACHE_TTL_SECONDS;
+  }
+
+  const hour = Number(map.hour) % 24;
+  const minute = Number(map.minute);
+  const minutesSinceMidnight = hour * 60 + minute;
+
+  // 6:00 AM (360) to 1:00 PM (780) Eastern Time
+  if (minutesSinceMidnight >= 360 && minutesSinceMidnight < 780) {
+    return SUNDAY_SERVICE_CACHE_TTL_SECONDS;
+  }
+
+  return SUNDAY_OFFPEAK_CACHE_TTL_SECONDS;
+}
 
 // In-memory access token cache per Worker isolate
 let cachedAccessToken = null;
@@ -220,10 +253,11 @@ export default {
             checkedAt: new Date().toISOString(),
           };
 
+      const cacheTtlSeconds = getCacheTtlSeconds();
       const response = jsonResponse(
         payload,
         200,
-        CACHE_TTL_SECONDS,
+        cacheTtlSeconds,
         corsHeaders
       );
       ctx.waitUntil(cache.put(cacheKey, response.clone()));
