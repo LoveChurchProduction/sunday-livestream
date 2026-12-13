@@ -49,9 +49,10 @@ function getCacheTtlSeconds(now = new Date()) {
   return SUNDAY_OFFPEAK_CACHE_TTL_SECONDS;
 }
 
-// In-memory access token cache per Worker isolate
+// In-memory access token & in-flight request coalescing per Worker isolate
 let cachedAccessToken = null;
 let cachedAccessTokenExpiresAt = 0;
+let inFlightCheck = null;
 
 function getCorsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
@@ -187,6 +188,46 @@ function pickLatestCompleted(items) {
   };
 }
 
+async function resolveLivestreamPayload(env) {
+  const data = await fetchBroadcasts(env, ACTIVE_BROADCASTS_ENDPOINT);
+  const items = Array.isArray(data.items) ? data.items : [];
+
+  // Exclude "private" streams so private rehearsals/tests never leak to /sundaylive
+  const active = items.find(
+    (item) => item?.status?.privacyStatus !== "private"
+  );
+
+  let fallback = null;
+  if (!active) {
+    const completedData = await fetchBroadcasts(
+      env,
+      COMPLETED_BROADCASTS_ENDPOINT
+    );
+    const completedItems = Array.isArray(completedData.items)
+      ? completedData.items
+      : [];
+    fallback = pickLatestCompleted(completedItems);
+  }
+
+  return active
+    ? {
+        live: true,
+        videoId: active.id,
+        title: active.snippet?.title || "Sunday Livestream",
+        privacyStatus: active.status?.privacyStatus || "unlisted",
+        fallback: null,
+        checkedAt: new Date().toISOString(),
+      }
+    : {
+        live: false,
+        videoId: null,
+        title: null,
+        privacyStatus: null,
+        fallback,
+        checkedAt: new Date().toISOString(),
+      };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const corsHeaders = getCorsHeaders(request, env);
@@ -215,43 +256,13 @@ export default {
     }
 
     try {
-      const data = await fetchBroadcasts(env, ACTIVE_BROADCASTS_ENDPOINT);
-      const items = Array.isArray(data.items) ? data.items : [];
-
-      // Exclude "private" streams so private rehearsals/tests never leak to /sundaylive
-      const active = items.find(
-        (item) => item?.status?.privacyStatus !== "private"
-      );
-
-      let fallback = null;
-      if (!active) {
-        const completedData = await fetchBroadcasts(
-          env,
-          COMPLETED_BROADCASTS_ENDPOINT
-        );
-        const completedItems = Array.isArray(completedData.items)
-          ? completedData.items
-          : [];
-        fallback = pickLatestCompleted(completedItems);
+      const isLeader = !inFlightCheck;
+      if (isLeader) {
+        inFlightCheck = resolveLivestreamPayload(env).finally(() => {
+          inFlightCheck = null;
+        });
       }
-
-      const payload = active
-        ? {
-            live: true,
-            videoId: active.id,
-            title: active.snippet?.title || "Sunday Livestream",
-            privacyStatus: active.status?.privacyStatus || "unlisted",
-            fallback: null,
-            checkedAt: new Date().toISOString(),
-          }
-        : {
-            live: false,
-            videoId: null,
-            title: null,
-            privacyStatus: null,
-            fallback,
-            checkedAt: new Date().toISOString(),
-          };
+      const payload = await inFlightCheck;
 
       const cacheTtlSeconds = getCacheTtlSeconds();
       const response = jsonResponse(
@@ -260,7 +271,9 @@ export default {
         cacheTtlSeconds,
         corsHeaders
       );
-      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      if (isLeader) {
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      }
       return response;
     } catch (err) {
       console.error("Livestream check error:", err);
