@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Dependabot configuration (`.github/dependabot.yml`) for weekly updates to `github-actions` (including SHA-pinned workflow actions) and `npm` dependencies in `worker/` and `framer/`.
+
 ### Changed
 - Updated `scripts/get-refresh-token.mjs` with an optional `Push secrets to Cloudflare Worker now? (y/N)` prompt that pipes `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` to `npx wrangler secret put` via `stdin` without writing to disk.
 
