@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SemVer version to release (e.g. 0.3.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Prepare & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Prepare changelog and package versions
+        env:
+          RELEASE_NOTES_PATH: ${{ runner.temp }}/release-notes.md
+        run: node scripts/prepare-release.mjs "${{ inputs.version }}"
+
+      - name: Commit release and push tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          CLEAN_VERSION="${VERSION#v}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md worker/package.json worker/package-lock.json framer/package.json framer/package-lock.json
+          git commit -m "chore(release): prepare ${CLEAN_VERSION}"
+          git tag -a "v${CLEAN_VERSION}" -m "Release ${CLEAN_VERSION}"
+          git push origin main "v${CLEAN_VERSION}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          CLEAN_VERSION="${VERSION#v}"
+          if [[ "$CLEAN_VERSION" == *-* ]]; then
+            RELEASE_FLAG="--prerelease"
+          else
+            RELEASE_FLAG="--latest"
+          fi
+          gh release create "v${CLEAN_VERSION}" \
+            --title "v${CLEAN_VERSION}" \
+            --notes-file "${{ runner.temp }}/release-notes.md" \
+            "$RELEASE_FLAG"

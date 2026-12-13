@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- GitHub Actions `Release` workflow (`.github/workflows/release.yml`) and `scripts/prepare-release.mjs` to promote `[Unreleased]` entries, update Keep a Changelog comparison links, sync `package.json` versions, tag `vX.Y.Z`, and publish a GitHub Release.
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`) running Worker syntax/test/`wrangler deploy --dry-run` checks, script syntax check, and TypeScript type-checking on `framer/SundayLivestream.tsx`.
+- Local TypeScript configuration (`framer/tsconfig.json`, `framer/framer.d.ts`, `framer/package.json`) for `SundayLivestream.tsx` without altering the copy-pasteable Framer component.
 - Root `.node-version` (`22`) so `fnm --use-on-cd` automatically activates Node 22 when entering the repository.
 
 ### Changed
@@ -32,3 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Framer Code Component (`framer/SundayLivestream.tsx`) with automatic live/offline switching, polling, and Framer property controls.
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
+
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/LoveChurchProduction/sunday-livestream/releases/tag/v0.1.0
