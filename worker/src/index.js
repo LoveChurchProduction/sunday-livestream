@@ -14,6 +14,7 @@ const COMPLETED_BROADCASTS_ENDPOINT =
 
 const CACHE_TTL_SECONDS = 60;
 const ERROR_CACHE_TTL_SECONDS = 15;
+const MIN_REPLAY_DURATION_MS = 10 * 60 * 1000; // Ignore test streams shorter than 10 minutes
 
 // In-memory access token cache per Worker isolate
 let cachedAccessToken = null;
@@ -117,9 +118,15 @@ async function fetchBroadcasts(env, endpoint) {
 }
 
 function pickLatestCompleted(items) {
-  const eligible = items.filter(
-    (item) => item?.status?.privacyStatus !== "private"
-  );
+  const eligible = items.filter((item) => {
+    if (item?.status?.privacyStatus === "private") return false;
+
+    const start = Date.parse(item.snippet?.actualStartTime || "");
+    const end = Date.parse(item.snippet?.actualEndTime || "");
+    if (Number.isNaN(start) || Number.isNaN(end)) return false;
+
+    return end - start >= MIN_REPLAY_DURATION_MS;
+  });
   if (eligible.length === 0) return null;
 
   eligible.sort((a, b) => {
