@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Automated unit tests (`worker/test/index.test.js` via `node --test`) covering dynamic cache TTL windows, 10-minute replay filtering, `private` exclusion, `401` token refresh retry, and in-flight request coalescing.
 - Local OAuth dry-run script (`scripts/check-youtube-oauth.mjs`) to verify `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` against `liveBroadcasts.list` without deploying or writing secrets to disk (with masked secret prompts and automatic verification inside `scripts/get-refresh-token.mjs`).
 
 ## [0.3.0] - 2026-12-13

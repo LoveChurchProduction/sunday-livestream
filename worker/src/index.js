@@ -19,7 +19,7 @@ const ERROR_CACHE_TTL_SECONDS = 15;
 const MIN_REPLAY_DURATION_MS = 10 * 60 * 1000; // Ignore test streams shorter than 10 minutes
 const ET_TIMEZONE = "America/New_York";
 
-function getCacheTtlSeconds(now = new Date()) {
+export function getCacheTtlSeconds(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: ET_TIMEZONE,
     weekday: "short",
@@ -151,7 +151,7 @@ async function fetchBroadcasts(env, endpoint) {
   return res.json();
 }
 
-function pickLatestCompleted(items) {
+export function pickLatestCompleted(items) {
   const eligible = items.filter((item) => {
     if (item?.status?.privacyStatus === "private") return false;
 

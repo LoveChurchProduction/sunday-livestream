@@ -1,0 +1,258 @@
+import { afterEach, beforeEach, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import worker, {
+  getCacheTtlSeconds,
+  pickLatestCompleted,
+} from "../src/index.js";
+
+const ENV = {
+  YOUTUBE_CLIENT_ID: "test-client-id",
+  YOUTUBE_CLIENT_SECRET: "test-client-secret",
+  YOUTUBE_REFRESH_TOKEN: "test-refresh-token",
+  ALLOWED_ORIGINS: "*",
+};
+
+function createMockCtx() {
+  const pending = [];
+  return {
+    waitUntil(promise) {
+      pending.push(promise);
+    },
+    async flush() {
+      await Promise.all(pending);
+    },
+  };
+}
+
+function makeBroadcast({
+  id,
+  title = "Sunday Service",
+  privacyStatus = "unlisted",
+  startTime = "2026-12-06T14:00:00Z",
+  endTime = "2026-12-06T15:15:00Z",
+}) {
+  return {
+    id,
+    snippet: {
+      title,
+      actualStartTime: startTime,
+      actualEndTime: endTime,
+    },
+    status: { privacyStatus },
+  };
+}
+
+describe("getCacheTtlSeconds", () => {
+  it("returns 15s on Sunday between 6:00 AM and 1:00 PM ET (EST)", () => {
+    // 2026-12-13 is Sunday in EST (UTC-5): 11:00Z = 6:00 AM ET, 17:59Z = 12:59 PM ET
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-13T11:00:00Z")), 15);
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-13T17:59:00Z")), 15);
+  });
+
+  it("returns 60s on Sunday outside 6:00 AM - 1:00 PM ET", () => {
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-13T10:59:00Z")), 60);
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-13T18:00:00Z")), 60);
+  });
+
+  it("returns 300s on Monday through Saturday", () => {
+    // 2026-12-16 is Wednesday
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-16T15:00:00Z")), 300);
+  });
+});
+
+describe("pickLatestCompleted", () => {
+  it("excludes private broadcasts and broadcasts shorter than 10 minutes", () => {
+    const items = [
+      makeBroadcast({ id: "private-long", privacyStatus: "private" }),
+      makeBroadcast({
+        id: "short-test",
+        privacyStatus: "unlisted",
+        startTime: "2026-12-12T15:00:00Z",
+        endTime: "2026-12-12T15:05:00Z", // 5 min
+      }),
+      makeBroadcast({
+        id: "missing-end",
+        privacyStatus: "unlisted",
+        startTime: "2026-12-12T15:00:00Z",
+        endTime: "",
+      }),
+      makeBroadcast({
+        id: "valid-old",
+        privacyStatus: "unlisted",
+        startTime: "2026-11-29T14:00:00Z",
+        endTime: "2026-11-29T15:10:00Z",
+      }),
+      makeBroadcast({
+        id: "valid-newest",
+        title: "Dec 6 Service",
+        privacyStatus: "unlisted",
+        startTime: "2026-12-06T14:00:00Z",
+        endTime: "2026-12-06T15:15:00Z",
+      }),
+    ];
+
+    const picked = pickLatestCompleted(items);
+    assert.equal(picked?.videoId, "valid-newest");
+    assert.equal(picked?.title, "Dec 6 Service");
+  });
+
+  it("returns null when no completed broadcast qualifies", () => {
+    assert.equal(pickLatestCompleted([]), null);
+  });
+});
+
+describe("worker.fetch", () => {
+  let originalFetch;
+  let originalCaches;
+  let cacheStore;
+
+  beforeEach(() => {
+    originalFetch = globalThis.fetch;
+    originalCaches = globalThis.caches;
+    cacheStore = new Map();
+
+    globalThis.caches = {
+      default: {
+        async match(req) {
+          return cacheStore.get(req.url) || undefined;
+        },
+        async put(req, res) {
+          cacheStore.set(req.url, res);
+        },
+      },
+    };
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    globalThis.caches = originalCaches;
+  });
+
+  it("handles OPTIONS preflight and rejects non-GET requests", async () => {
+    const optRes = await worker.fetch(
+      new Request("https://example.workers.dev/", { method: "OPTIONS" }),
+      ENV,
+      createMockCtx()
+    );
+    assert.equal(optRes.status, 204);
+
+    const postRes = await worker.fetch(
+      new Request("https://example.workers.dev/", { method: "POST" }),
+      ENV,
+      createMockCtx()
+    );
+    assert.equal(postRes.status, 405);
+  });
+
+  it("returns active unlisted broadcast and skips private active broadcasts", async () => {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("oauth2.googleapis.com/token")) {
+        return Response.json({ access_token: "tok-1", expires_in: 3600 });
+      }
+      if (String(url).includes("broadcastStatus=active")) {
+        return Response.json({
+          items: [
+            makeBroadcast({ id: "priv-1", privacyStatus: "private" }),
+            makeBroadcast({
+              id: "live-1",
+              title: "Sunday Live",
+              privacyStatus: "unlisted",
+            }),
+          ],
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const ctx = createMockCtx();
+    const res = await worker.fetch(
+      new Request("https://example.workers.dev/"),
+      ENV,
+      ctx
+    );
+    await ctx.flush();
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.live, true);
+    assert.equal(body.videoId, "live-1");
+    assert.equal(body.privacyStatus, "unlisted");
+    assert.equal(body.fallback, null);
+  });
+
+  it("retries once after refreshing token on 401 and falls back to completed stream", async () => {
+    let tokenCalls = 0;
+    let activeCalls = 0;
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("oauth2.googleapis.com/token")) {
+        tokenCalls++;
+        return Response.json({
+          access_token: `tok-${tokenCalls}`,
+          expires_in: 3600,
+        });
+      }
+      if (String(url).includes("broadcastStatus=active")) {
+        activeCalls++;
+        if (activeCalls === 1) {
+          return new Response("Unauthorized", { status: 401 });
+        }
+        return Response.json({ items: [] });
+      }
+      if (String(url).includes("broadcastStatus=completed")) {
+        return Response.json({
+          items: [makeBroadcast({ id: "replay-1", privacyStatus: "unlisted" })],
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const ctx = createMockCtx();
+    const res = await worker.fetch(
+      new Request("https://example.workers.dev/"),
+      ENV,
+      ctx
+    );
+    await ctx.flush();
+
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.live, false);
+    assert.equal(body.fallback?.videoId, "replay-1");
+    assert.equal(activeCalls, 2);
+    assert.ok(tokenCalls >= 1);
+  });
+
+  it("coalesces concurrent cache-miss requests into a single YouTube API check", async () => {
+    let activeCalls = 0;
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("oauth2.googleapis.com/token")) {
+        return Response.json({ access_token: "tok-coalesce", expires_in: 3600 });
+      }
+      if (String(url).includes("broadcastStatus=active")) {
+        activeCalls++;
+        await new Promise((r) => setTimeout(r, 25));
+        return Response.json({
+          items: [makeBroadcast({ id: "live-shared", privacyStatus: "unlisted" })],
+        });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const ctx = createMockCtx();
+    const responses = await Promise.all([
+      worker.fetch(new Request("https://example.workers.dev/"), ENV, ctx),
+      worker.fetch(new Request("https://example.workers.dev/"), ENV, ctx),
+      worker.fetch(new Request("https://example.workers.dev/"), ENV, ctx),
+    ]);
+    await ctx.flush();
+
+    assert.equal(activeCalls, 1);
+    for (const res of responses) {
+      assert.equal(res.status, 200);
+      const data = await res.json();
+      assert.equal(data.videoId, "live-shared");
+    }
+  });
+});
