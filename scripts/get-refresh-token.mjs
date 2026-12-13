@@ -7,13 +7,34 @@
  *   node scripts/get-refresh-token.mjs
  */
 
+import { spawn } from "node:child_process";
 import http from "node:http";
 import readline from "node:readline/promises";
-import { stdin as input, stdout as output } from "node:process";
+import { platform, stdin as input, stdout as output } from "node:process";
 
 const PORT = 3000;
 const REDIRECT_URI = `http://localhost:${PORT}/callback`;
 const SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+
+function openBrowser(url) {
+  try {
+    const command =
+      platform === "darwin"
+        ? { bin: "open", args: [url] }
+        : platform === "win32"
+          ? { bin: "rundll32", args: ["url.dll,FileProtocolHandler", url] }
+          : { bin: "xdg-open", args: [url] };
+
+    const child = spawn(command.bin, command.args, {
+      detached: true,
+      stdio: "ignore",
+    });
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function main() {
   const rl = readline.createInterface({ input, output });
@@ -39,10 +60,6 @@ async function main() {
   authUrl.searchParams.set("scope", SCOPE);
   authUrl.searchParams.set("access_type", "offline");
   authUrl.searchParams.set("prompt", "consent");
-
-  console.log("\n1. Open this URL in your browser and sign in with the Google account that owns/manages the YouTube channel:\n");
-  console.log(authUrl.toString());
-  console.log(`\nWaiting for callback on ${REDIRECT_URI} ...\n`);
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -119,7 +136,28 @@ async function main() {
     }
   });
 
-  server.listen(PORT);
+  server.on("error", (err) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(
+        `\nPort ${PORT} is already in use. Stop the process using port ${PORT} and try again.`
+      );
+    } else {
+      console.error("\nFailed to start local callback server:", err.message);
+    }
+    process.exit(1);
+  });
+
+  server.listen(PORT, () => {
+    const urlStr = authUrl.toString();
+    const opened = openBrowser(urlStr);
+    console.log(
+      opened
+        ? "\nOpening Google sign-in in your browser..."
+        : "\nOpen this URL in your browser and sign in with the Google account that owns/manages the YouTube channel:"
+    );
+    console.log(`\n${urlStr}\n`);
+    console.log(`Waiting for callback on ${REDIRECT_URI} ...\n`);
+  });
 }
 
 main();
