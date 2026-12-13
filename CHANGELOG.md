@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Root `.node-version` (`22`) so `fnm --use-on-cd` automatically activates Node 22 when entering the repository.
+
 ### Changed
 - Updated `scripts/get-refresh-token.mjs` to auto-open the Google OAuth URL in the default browser (macOS/Windows/Linux) and print a clear error if port `3000` is already in use.
 
