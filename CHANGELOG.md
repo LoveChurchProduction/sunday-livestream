@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- GitHub Actions `Deploy Worker` workflow (`.github/workflows/deploy.yml`) triggered on published non-prerelease GitHub Releases and called from `.github/workflows/release.yml` using `CLOUDFLARE_API_TOKEN`.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
