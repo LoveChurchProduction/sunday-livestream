@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `console.error` logging when status fetches fail in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) instead of silently swallowing errors.
 
 ### Added
+- 10-second `AbortController` fetch timeout in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) so hung requests recover cleanly instead of leaving **Check Again** stuck on `"Checking..."`.
 - Prominent **"Worker URL Not Configured"** warning state (plus `console.warn` and `.trim()`) in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) when `endpointUrl` is missing, invalid, or still set to the `your-subdomain.workers.dev` placeholder—visible even when `Debug Overlay` is off.
 - `showDebugInfo` (Debug Overlay) toggle, `previewState` (`auto` | `live` | `fallback` | `offline`) control, and `data-status`, `data-worker-version`, `data-poll-mode`, and `data-video-id` attributes on the root element of [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) (with `Enum` control types added to [`framer/framer.d.ts`](framer/framer.d.ts)).
 - `COMPONENT_VERSION` constant in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) (exposed as `data-component-version` on the root element and included in `console.error` logs), automatically synced by [`scripts/prepare-release.mjs`](scripts/prepare-release.mjs) on each release.

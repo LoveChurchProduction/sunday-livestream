@@ -44,6 +44,7 @@ const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
 const ET_TIMEZONE = "America/New_York"
 const COMPONENT_VERSION = "0.5.0"
 const PLACEHOLDER_WORKER_URL_HOST = "your-subdomain.workers.dev"
+const FETCH_TIMEOUT_MS = 10_000
 
 function getZonedParts(date: Date, timeZone: string) {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -195,11 +196,15 @@ export default function SundayLivestream(props: Props) {
             return
         }
 
+        const controller = new AbortController()
+        const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+
         try {
             setChecking(true)
             const res = await fetch(normalizedEndpointUrl, {
                 method: "GET",
                 cache: "no-store",
+                signal: controller.signal,
             })
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data: StreamStatus = await res.json()
@@ -223,14 +228,21 @@ export default function SundayLivestream(props: Props) {
                 return data
             })
         } catch (err) {
-            const message = err instanceof Error ? err.message : String(err)
+            const isTimeout =
+                err instanceof DOMException && err.name === "AbortError"
+            const message = isTimeout
+                ? `Request timed out after ${FETCH_TIMEOUT_MS / 1000}s`
+                : err instanceof Error
+                  ? err.message
+                  : String(err)
             setLastError(message)
             console.error(
                 `SundayLivestream v${COMPONENT_VERSION}: failed to fetch status`,
-                err
+                isTimeout ? message : err
             )
             setStatus((prev) => prev ?? { live: false, videoId: null })
         } finally {
+            clearTimeout(timeoutId)
             setLoading(false)
             setChecking(false)
         }
