@@ -84,6 +84,7 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
      "videoId": null,
      "title": null,
      "privacyStatus": null,
+     "startedAt": null,
      "fallback": {
        "videoId": "PREVIOUS_VIDEO_ID",
        "title": "Last Sunday Service",
@@ -91,6 +92,8 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
        "privacyStatus": "unlisted"
      },
      "cacheTtlSeconds": 15,
+     "pollMode": "sunday-service",
+     "version": "0.4.0",
      "checkedAt": "2026-12-13T16:15:00.000Z"
    }
    ```

@@ -7,6 +7,7 @@
  * special-date overrides in `fast-poll-dates.js`).
  */
 
+import pkg from "../package.json" with { type: "json" };
 import { FAST_POLL_DATES } from "./fast-poll-dates.js";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -30,7 +31,7 @@ export function normalizeFastPollDates(dates = FAST_POLL_DATES) {
   );
 }
 
-export function getCacheTtlSeconds(
+export function getPollSettings(
   now = new Date(),
   fastPollDates = FAST_POLL_DATES
 ) {
@@ -62,21 +63,43 @@ export function getCacheTtlSeconds(
   // and 60s overnight to stay safely within the 10k/day YouTube API quota.
   if (overrideDates.has(isoDate) || overrideDates.has(monthDay)) {
     if (minutesSinceMidnight >= 360 && minutesSinceMidnight < 1380) {
-      return SUNDAY_SERVICE_CACHE_TTL_SECONDS;
+      return {
+        ttlSeconds: SUNDAY_SERVICE_CACHE_TTL_SECONDS,
+        pollMode: "override-fast",
+      };
     }
-    return SUNDAY_OFFPEAK_CACHE_TTL_SECONDS;
+    return {
+      ttlSeconds: SUNDAY_OFFPEAK_CACHE_TTL_SECONDS,
+      pollMode: "override-offpeak",
+    };
   }
 
   if (map.weekday !== "Sun") {
-    return WEEKDAY_CACHE_TTL_SECONDS;
+    return {
+      ttlSeconds: WEEKDAY_CACHE_TTL_SECONDS,
+      pollMode: "weekday",
+    };
   }
 
   // 6:00 AM (360) to 1:00 PM (780) Eastern Time
   if (minutesSinceMidnight >= 360 && minutesSinceMidnight < 780) {
-    return SUNDAY_SERVICE_CACHE_TTL_SECONDS;
+    return {
+      ttlSeconds: SUNDAY_SERVICE_CACHE_TTL_SECONDS,
+      pollMode: "sunday-service",
+    };
   }
 
-  return SUNDAY_OFFPEAK_CACHE_TTL_SECONDS;
+  return {
+    ttlSeconds: SUNDAY_OFFPEAK_CACHE_TTL_SECONDS,
+    pollMode: "sunday-offpeak",
+  };
+}
+
+export function getCacheTtlSeconds(
+  now = new Date(),
+  fastPollDates = FAST_POLL_DATES
+) {
+  return getPollSettings(now, fastPollDates).ttlSeconds;
 }
 
 // In-memory access token & in-flight request coalescing per Worker isolate
@@ -245,6 +268,7 @@ async function resolveLivestreamPayload(env) {
         videoId: active.id,
         title: active.snippet?.title || "Sunday Livestream",
         privacyStatus: active.status?.privacyStatus || "unlisted",
+        startedAt: active.snippet?.actualStartTime || null,
         fallback: null,
         checkedAt: new Date().toISOString(),
       }
@@ -253,6 +277,7 @@ async function resolveLivestreamPayload(env) {
         videoId: null,
         title: null,
         privacyStatus: null,
+        startedAt: null,
         fallback,
         checkedAt: new Date().toISOString(),
       };
@@ -294,9 +319,9 @@ export default {
       }
       const payload = await inFlightCheck;
 
-      const cacheTtlSeconds = getCacheTtlSeconds();
+      const { ttlSeconds: cacheTtlSeconds, pollMode } = getPollSettings();
       const response = jsonResponse(
-        { ...payload, cacheTtlSeconds },
+        { ...payload, cacheTtlSeconds, pollMode, version: pkg.version },
         200,
         cacheTtlSeconds,
         corsHeaders
@@ -313,6 +338,8 @@ export default {
           videoId: null,
           error: "Unable to check livestream status",
           cacheTtlSeconds: ERROR_CACHE_TTL_SECONDS,
+          pollMode: "error",
+          version: pkg.version,
           checkedAt: new Date().toISOString(),
         },
         502,

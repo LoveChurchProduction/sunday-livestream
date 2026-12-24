@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import worker, {
   getCacheTtlSeconds,
+  getPollSettings,
   normalizeFastPollDates,
   pickLatestCompleted,
 } from "../src/index.js";
+
+const require = createRequire(import.meta.url);
+const { version: WORKER_VERSION } = require("../package.json");
 
 const ENV = {
   YOUTUBE_CLIENT_ID: "test-client-id",
@@ -102,6 +107,31 @@ describe("getCacheTtlSeconds", () => {
       getCacheTtlSeconds(new Date("2026-12-13T22:00:00Z"), ["12-13"]),
       15
     );
+  });
+});
+
+describe("getPollSettings", () => {
+  it("reports pollMode alongside ttlSeconds", () => {
+    assert.deepEqual(getPollSettings(new Date("2026-12-13T11:00:00Z")), {
+      ttlSeconds: 15,
+      pollMode: "sunday-service",
+    });
+    assert.deepEqual(getPollSettings(new Date("2026-12-13T18:00:00Z")), {
+      ttlSeconds: 60,
+      pollMode: "sunday-offpeak",
+    });
+    assert.deepEqual(getPollSettings(new Date("2026-12-16T15:00:00Z")), {
+      ttlSeconds: 300,
+      pollMode: "weekday",
+    });
+    assert.deepEqual(getPollSettings(new Date("2026-12-24T22:00:00Z")), {
+      ttlSeconds: 15,
+      pollMode: "override-fast",
+    });
+    assert.deepEqual(getPollSettings(new Date("2026-12-24T10:59:00Z")), {
+      ttlSeconds: 60,
+      pollMode: "override-offpeak",
+    });
   });
 });
 
@@ -235,8 +265,12 @@ describe("worker.fetch", () => {
     assert.equal(body.live, true);
     assert.equal(body.videoId, "live-1");
     assert.equal(body.privacyStatus, "unlisted");
+    assert.equal(body.startedAt, "2026-12-06T14:00:00Z");
     assert.equal(body.fallback, null);
-    assert.equal(body.cacheTtlSeconds, getCacheTtlSeconds());
+    const expected = getPollSettings();
+    assert.equal(body.cacheTtlSeconds, expected.ttlSeconds);
+    assert.equal(body.pollMode, expected.pollMode);
+    assert.equal(body.version, WORKER_VERSION);
     assert.equal(
       res.headers.get("Cache-Control"),
       `public, max-age=${body.cacheTtlSeconds}, s-maxage=${body.cacheTtlSeconds}`
