@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 - Framer Server API auto-sync and safe publish/deploy workflow (`.github/workflows/deploy-framer.yml` and `scripts/deploy-framer.mjs`) with URL redaction in CI logs, draft-change guard via `getChangedPaths()`, and clean skip when Framer secrets are unset.
 
@@ -75,7 +77,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.5.0...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.2.0...v0.3.0
