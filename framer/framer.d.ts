@@ -15,6 +15,8 @@ declare module "framer" {
     min?: number;
     max?: number;
     step?: number;
+    options?: string[];
+    optionTitles?: string[];
     hidden?: (props: Props) => boolean;
   }
 

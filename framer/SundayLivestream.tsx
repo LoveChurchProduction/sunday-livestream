@@ -11,9 +11,16 @@ interface StreamStatus {
     live: boolean
     videoId: string | null
     title?: string | null
+    startedAt?: string | null
     fallback?: FallbackStream | null
     checkedAt?: string
+    cacheTtlSeconds?: number
+    pollMode?: string
+    version?: string
 }
+
+type PreviewState = "auto" | "live" | "fallback" | "offline"
+type ComponentStatus = "loading" | "live" | "fallback" | "offline" | "error"
 
 interface Props {
     endpointUrl: string
@@ -29,6 +36,8 @@ interface Props {
     textColor: string
     accentColor: string
     borderRadius: number
+    showDebugInfo?: boolean
+    previewState?: PreviewState
 }
 
 const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
@@ -147,15 +156,25 @@ export default function SundayLivestream(props: Props) {
         textColor,
         accentColor,
         borderRadius,
+        showDebugInfo = false,
+        previewState = "auto",
     } = props
 
     const [status, setStatus] = React.useState<StreamStatus | null>(null)
+    const [lastMeta, setLastMeta] = React.useState<{
+        checkedAt?: string
+        cacheTtlSeconds?: number
+        pollMode?: string
+        version?: string
+    } | null>(null)
+    const [lastError, setLastError] = React.useState<string | null>(null)
     const [loading, setLoading] = React.useState<boolean>(true)
     const [checking, setChecking] = React.useState<boolean>(false)
     const [nowMs, setNowMs] = React.useState<number>(() => Date.now())
 
     const fetchStatus = React.useCallback(async () => {
         if (!endpointUrl || !endpointUrl.startsWith("http")) {
+            setLastError("Invalid or missing Worker URL")
             setLoading(false)
             return
         }
@@ -168,6 +187,13 @@ export default function SundayLivestream(props: Props) {
             })
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const data: StreamStatus = await res.json()
+            setLastError(null)
+            setLastMeta({
+                checkedAt: data.checkedAt,
+                cacheTtlSeconds: data.cacheTtlSeconds,
+                pollMode: data.pollMode,
+                version: data.version,
+            })
             setStatus((prev) => {
                 // Avoid unnecessary iframe reloads if active/fallback video hasn't changed
                 if (
@@ -181,6 +207,8 @@ export default function SundayLivestream(props: Props) {
                 return data
             })
         } catch (err) {
+            const message = err instanceof Error ? err.message : String(err)
+            setLastError(message)
             console.error(
                 `SundayLivestream v${COMPONENT_VERSION}: failed to fetch status`,
                 err
@@ -200,10 +228,21 @@ export default function SundayLivestream(props: Props) {
         return () => clearInterval(timer)
     }, [fetchStatus, pollIntervalSeconds])
 
+    const isPreview = previewState !== "auto"
+    const effectiveState: ComponentStatus = isPreview
+        ? previewState
+        : loading
+          ? "loading"
+          : status?.live && status.videoId
+            ? "live"
+            : showPreviousWhenOffline && status?.fallback?.videoId
+              ? "fallback"
+              : lastError
+                ? "error"
+                : "offline"
+
     const showingOfflineCard =
-        !loading &&
-        !(status?.live && status.videoId) &&
-        !(showPreviousWhenOffline && status?.fallback?.videoId)
+        effectiveState === "offline" || effectiveState === "error"
 
     React.useEffect(() => {
         if (!showCountdown || !showingOfflineCard) return
@@ -211,6 +250,63 @@ export default function SundayLivestream(props: Props) {
         const tick = setInterval(() => setNowMs(Date.now()), 1000)
         return () => clearInterval(tick)
     }, [showCountdown, showingOfflineCard])
+
+    const activeVideoId =
+        effectiveState === "live"
+            ? status?.videoId ?? null
+            : effectiveState === "fallback"
+              ? status?.fallback?.videoId ?? null
+              : null
+
+    const rootDataAttrs = {
+        "data-component-version": COMPONENT_VERSION,
+        "data-status": effectiveState,
+        "data-worker-version": lastMeta?.version || undefined,
+        "data-poll-mode": lastMeta?.pollMode || undefined,
+        "data-video-id": activeVideoId || undefined,
+    }
+
+    const debugOverlay = showDebugInfo ? (
+        <div
+            style={{
+                position: "absolute",
+                right: 12,
+                bottom: 12,
+                zIndex: 10,
+                padding: "8px 10px",
+                borderRadius: 8,
+                backgroundColor: "rgba(17, 24, 39, 0.88)",
+                color: "#F9FAFB",
+                fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                fontSize: 11,
+                lineHeight: 1.45,
+                textAlign: "left",
+                pointerEvents: "none",
+                backdropFilter: "blur(6px)",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+                maxWidth: "calc(100% - 24px)",
+            }}
+        >
+            <div>
+                Component: v{COMPONENT_VERSION} | Worker:{" "}
+                {lastMeta?.version ? `v${lastMeta.version}` : "—"}
+            </div>
+            <div>
+                State: {effectiveState}
+                {isPreview ? " (preview)" : ""} | Video:{" "}
+                {activeVideoId || "none"}
+            </div>
+            <div>
+                Poll: {lastMeta?.pollMode || "—"} (
+                {lastMeta?.cacheTtlSeconds ?? "—"}s) | Client:{" "}
+                {pollIntervalSeconds}s
+            </div>
+            <div>Checked: {lastMeta?.checkedAt || "never"}</div>
+            {lastError ? (
+                <div style={{ color: "#FCA5A5" }}>Error: {lastError}</div>
+            ) : null}
+        </div>
+    ) : null
 
     const containerStyle: React.CSSProperties = {
         width: "100%",
@@ -226,77 +322,118 @@ export default function SundayLivestream(props: Props) {
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
     }
 
-    if (loading) {
+    if (effectiveState === "loading") {
         return (
-            <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
+            <div style={containerStyle} {...rootDataAttrs}>
                 <div style={{ textAlign: "center", opacity: 0.75, fontSize: 15 }}>
                     Checking livestream status...
                 </div>
+                {debugOverlay}
             </div>
         )
     }
 
-    if (status?.live && status.videoId) {
-        const params = new URLSearchParams({
-            rel: "0",
-            modestbranding: "1",
-            playsinline: "1",
-        })
-        if (autoplayWhenLive) {
-            params.set("autoplay", "1")
-            params.set("mute", "1") // Browsers require mute=1 for reliable autoplay
+    if (effectiveState === "live") {
+        if (status?.videoId) {
+            const params = new URLSearchParams({
+                rel: "0",
+                modestbranding: "1",
+                playsinline: "1",
+            })
+            if (autoplayWhenLive) {
+                params.set("autoplay", "1")
+                params.set("mute", "1") // Browsers require mute=1 for reliable autoplay
+            }
+
+            const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(
+                status.videoId
+            )}?${params.toString()}`
+
+            return (
+                <div style={containerStyle} {...rootDataAttrs}>
+                    <iframe
+                        key={status.videoId}
+                        src={embedUrl}
+                        title={status.title || "Sunday Livestream"}
+                        style={{
+                            position: "absolute",
+                            inset: 0,
+                            width: "100%",
+                            height: "100%",
+                            border: 0,
+                        }}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                    />
+                    {debugOverlay}
+                </div>
+            )
         }
 
-        const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(
-            status.videoId
-        )}?${params.toString()}`
-
         return (
-            <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
-                <iframe
-                    key={status.videoId}
-                    src={embedUrl}
-                    title={status.title || "Sunday Livestream"}
-                    style={{
-                        position: "absolute",
-                        inset: 0,
-                        width: "100%",
-                        height: "100%",
-                        border: 0,
-                    }}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                />
+            <div style={containerStyle} {...rootDataAttrs}>
+                <div style={{ textAlign: "center", opacity: 0.85, fontSize: 15 }}>
+                    Live Player Preview (no active stream)
+                </div>
+                {debugOverlay}
             </div>
         )
     }
 
-    if (showPreviousWhenOffline && status?.fallback?.videoId) {
-        const replayParams = new URLSearchParams({
-            rel: "0",
-            modestbranding: "1",
-            playsinline: "1",
-        })
-        const replayUrl = `https://www.youtube.com/embed/${encodeURIComponent(
-            status.fallback.videoId
-        )}?${replayParams.toString()}`
+    if (effectiveState === "fallback") {
+        if (status?.fallback?.videoId) {
+            const replayParams = new URLSearchParams({
+                rel: "0",
+                modestbranding: "1",
+                playsinline: "1",
+            })
+            const replayUrl = `https://www.youtube.com/embed/${encodeURIComponent(
+                status.fallback.videoId
+            )}?${replayParams.toString()}`
+
+            return (
+                <div style={containerStyle} {...rootDataAttrs}>
+                    <iframe
+                        key={status.fallback.videoId}
+                        src={replayUrl}
+                        title={status.fallback.title || "Previous Livestream"}
+                        style={{
+                            position: "absolute",
+                            inset: 0,
+                            width: "100%",
+                            height: "100%",
+                            border: 0,
+                        }}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                    />
+                    {replayBadgeText ? (
+                        <div
+                            style={{
+                                position: "absolute",
+                                top: 12,
+                                left: 12,
+                                padding: "6px 12px",
+                                borderRadius: 999,
+                                backgroundColor: "rgba(17, 24, 39, 0.85)",
+                                color: "#F9FAFB",
+                                fontSize: 12,
+                                fontWeight: 600,
+                                letterSpacing: "0.03em",
+                                pointerEvents: "none",
+                                backdropFilter: "blur(6px)",
+                            }}
+                        >
+                            {replayBadgeText}
+                        </div>
+                    ) : null}
+                    {debugOverlay}
+                </div>
+            )
+        }
 
         return (
-            <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
-                <iframe
-                    key={status.fallback.videoId}
-                    src={replayUrl}
-                    title={status.fallback.title || "Previous Livestream"}
-                    style={{
-                        position: "absolute",
-                        inset: 0,
-                        width: "100%",
-                        height: "100%",
-                        border: 0,
-                    }}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                />
+            <div style={containerStyle} {...rootDataAttrs}>
                 {replayBadgeText ? (
                     <div
                         style={{
@@ -317,6 +454,10 @@ export default function SundayLivestream(props: Props) {
                         {replayBadgeText}
                     </div>
                 ) : null}
+                <div style={{ textAlign: "center", opacity: 0.85, fontSize: 15 }}>
+                    Fallback Replay Preview (no completed stream)
+                </div>
+                {debugOverlay}
             </div>
         )
     }
@@ -327,7 +468,7 @@ export default function SundayLivestream(props: Props) {
         : ""
 
     return (
-        <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
+        <div style={containerStyle} {...rootDataAttrs}>
             <div
                 style={{
                     padding: "24px 32px",
@@ -445,6 +586,7 @@ export default function SundayLivestream(props: Props) {
                     {checking ? "Checking..." : "Check Again"}
                 </button>
             </div>
+            {debugOverlay}
         </div>
     )
 }
@@ -524,5 +666,17 @@ addPropertyControls(SundayLivestream, {
         min: 0,
         max: 48,
         step: 2,
+    },
+    previewState: {
+        type: ControlType.Enum,
+        title: "Preview State",
+        options: ["auto", "live", "fallback", "offline"],
+        optionTitles: ["Auto (Live)", "Live", "Fallback Replay", "Offline"],
+        defaultValue: "auto",
+    },
+    showDebugInfo: {
+        type: ControlType.Boolean,
+        title: "Debug Overlay",
+        defaultValue: false,
     },
 })
