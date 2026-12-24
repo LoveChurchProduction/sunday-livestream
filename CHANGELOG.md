@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 - `cacheTtlSeconds`, `pollMode`, `version` (from `worker/package.json`), and `startedAt` fields in the Worker JSON response ([`worker/src/index.js`](worker/src/index.js)) so it is easy to verify the active polling schedule, deployed release, and stream start time at a glance.
 - Special-date fast-polling override list ([`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js), initialized with `"12-24"` for Christmas Eve) supporting recurring `MM-DD` and one-off `YYYY-MM-DD` dates in `America/New_York` time (`15s` cache TTL from 6:00 AM–11:00 PM ET, `60s` overnight), with unit tests in [`worker/test/index.test.js`](worker/test/index.test.js).
@@ -59,7 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.4.0...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.1.0...v0.2.0

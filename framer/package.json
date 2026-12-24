@@ -1,7 +1,7 @@
 {
   "name": "sunday-livestream-framer",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
