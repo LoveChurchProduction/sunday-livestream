@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Framer Server API auto-sync and safe publish/deploy workflow (`.github/workflows/deploy-framer.yml` and `scripts/deploy-framer.mjs`) with URL redaction in CI logs, draft-change guard via `getChangedPaths()`, and clean skip when Framer secrets are unset.
+
 ### Changed
 - Lowered the default `pollIntervalSeconds` in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) from `60` to `15` seconds to reduce switchover delay without exceeding the Worker's edge cache TTL ceiling.
 - Added `console.error` logging when status fetches fail in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) instead of silently swallowing errors.

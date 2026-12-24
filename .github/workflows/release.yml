@@ -69,3 +69,12 @@ jobs:
     with:
       ref: ${{ needs.release.outputs.tag }}
     secrets: inherit
+
+  deploy-framer:
+    name: Deploy Framer
+    needs: release
+    if: ${{ !contains(inputs.version, '-') }}
+    uses: ./.github/workflows/deploy-framer.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
+    secrets: inherit

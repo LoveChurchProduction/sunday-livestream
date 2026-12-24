@@ -1,0 +1,37 @@
+name: Deploy Framer
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref (release tag) to deploy"
+        required: true
+        type: string
+
+jobs:
+  deploy-framer:
+    name: Sync & Publish Framer Component
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: framer/package-lock.json
+
+      - name: Install Framer dependencies
+        working-directory: framer
+        run: npm ci
+
+      - name: Sync & Publish Framer Component
+        env:
+          FRAMER_PROJECT_URL: ${{ secrets.FRAMER_PROJECT_URL }}
+          FRAMER_API_KEY: ${{ secrets.FRAMER_API_KEY }}
+        run: node scripts/deploy-framer.mjs

@@ -37,6 +37,7 @@ jobs:
           node --check scripts/get-refresh-token.mjs
           node --check scripts/prepare-release.mjs
           node --check scripts/check-youtube-oauth.mjs
+          node --check scripts/deploy-framer.mjs
 
   framer:
     name: Framer TypeScript Check
