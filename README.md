@@ -3,7 +3,7 @@
 Automatically embeds your **Unlisted** YouTube livestream on `https://lovechurch.co/sundaylive` as soon as your Blackmagic Web Presenter 4K goes live—without manually editing Framer each week.
 
 ## How It Works
-1. **Cloudflare Worker (`worker/`)**: Calls YouTube's `liveBroadcasts.list` (`broadcastStatus=active`, and `broadcastStatus=completed` when offline) using a read-only OAuth 2.0 refresh token (`youtube.readonly`) and caches the result at Cloudflare's edge for **60 seconds**.
+1. **Cloudflare Worker (`worker/`)**: Calls YouTube's `liveBroadcasts.list` (`broadcastStatus=active`, and `broadcastStatus=completed` when offline) using a read-only OAuth 2.0 refresh token (`youtube.readonly`) and caches the result at Cloudflare's edge on a dynamic TTL schedule (15s Sundays 6:00 AM–1:00 PM ET, 60s rest of Sunday, 5 min Mon–Sat, plus special-date overrides in [`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js)).
 2. **Framer Code Component (`framer/SundayLivestream.tsx`)**: Polls the Worker on `/sundaylive`. When live, it embeds the active Unlisted stream automatically; when offline, it falls back to your most recent completed livestream (or a clean offline card).
 
 ---
@@ -122,4 +122,20 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
 
 ## Maintenance & Secret Rotation
 
+### Special Service Dates (Fast Polling)
+To put non-Sunday or evening services (like Christmas Eve or Good Friday) on the faster polling schedule without logging into Cloudflare, edit [`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js):
+
+```js
+export const FAST_POLL_DATES = [
+  "12-24", // Christmas Eve
+  // "2027-03-26", // Good Friday (one-off YYYY-MM-DD)
+];
+```
+
+- **`MM-DD`**: repeats every year.
+- **`YYYY-MM-DD`**: applies to a single date only.
+- Listed dates (in `America/New_York` time) use a **15s** edge cache TTL from **6:00 AM–11:00 PM ET** and **60s** overnight to stay safely within YouTube's 10,000 units/day API quota.
+- After merging to `main`, publishing a GitHub Release automatically deploys the updated Worker via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+
+### Secret Rotation
 See [docs/SECRET_ROTATION.md](docs/SECRET_ROTATION.md) for step-by-step instructions on rotating `YOUTUBE_REFRESH_TOKEN` and `CLOUDFLARE_API_TOKEN`.

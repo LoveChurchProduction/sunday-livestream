@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import worker, {
   getCacheTtlSeconds,
+  normalizeFastPollDates,
   pickLatestCompleted,
 } from "../src/index.js";
 
@@ -57,6 +58,63 @@ describe("getCacheTtlSeconds", () => {
   it("returns 300s on Monday through Saturday", () => {
     // 2026-12-16 is Wednesday
     assert.equal(getCacheTtlSeconds(new Date("2026-12-16T15:00:00Z")), 300);
+  });
+
+  it("uses faster polling on recurring MM-DD override dates (e.g. Christmas Eve)", () => {
+    // 2026-12-24 is Thursday in EST (UTC-5)
+    // 10:59Z = 5:59 AM ET, 11:00Z = 6:00 AM ET, 22:00Z = 5:00 PM ET
+    // 2026-12-25T03:59Z = 2026-12-24 10:59 PM ET, 04:00Z = 11:00 PM ET
+    // Uses default FAST_POLL_DATES (includes "12-24")
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-24T10:59:00Z")), 60);
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-24T11:00:00Z")), 15);
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-24T22:00:00Z")), 15);
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-25T03:59:00Z")), 15);
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-25T04:00:00Z")), 60);
+    // Neighboring day (Dec 23) stays on weekday TTL
+    assert.equal(getCacheTtlSeconds(new Date("2026-12-23T22:00:00Z")), 300);
+  });
+
+  it("supports one-off YYYY-MM-DD override dates and ignores other years", () => {
+    // 2027-03-26 is Friday in EDT (UTC-4): 21:00Z = 5:00 PM ET
+    assert.equal(
+      getCacheTtlSeconds(new Date("2027-03-26T21:00:00Z"), [
+        " 12-24 ",
+        "",
+        "2027-03-26",
+      ]),
+      15
+    );
+    // 2028-03-26 is Sunday at 5:00 PM ET (should use normal Sunday off-peak 60s)
+    assert.equal(
+      getCacheTtlSeconds(new Date("2028-03-26T21:00:00Z"), ["2027-03-26"]),
+      60
+    );
+    // 2029-03-26 is Monday at 5:00 PM ET (should use weekday 300s)
+    assert.equal(
+      getCacheTtlSeconds(new Date("2029-03-26T21:00:00Z"), ["2027-03-26"]),
+      300
+    );
+  });
+
+  it("extends fast polling into Sunday afternoon/evening when overridden", () => {
+    // 2026-12-13 is Sunday in EST: 22:00Z = 5:00 PM ET
+    assert.equal(
+      getCacheTtlSeconds(new Date("2026-12-13T22:00:00Z"), ["12-13"]),
+      15
+    );
+  });
+});
+
+describe("normalizeFastPollDates", () => {
+  it("keeps valid MM-DD and YYYY-MM-DD entries and ignores invalid values", () => {
+    const parsed = normalizeFastPollDates([
+      "12-24",
+      " 2027-03-26 ",
+      "invalid",
+      "12/25",
+      "",
+    ]);
+    assert.deepEqual([...parsed], ["12-24", "2027-03-26"]);
   });
 });
 

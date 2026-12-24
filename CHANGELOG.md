@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Special-date fast-polling override list ([`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js), initialized with `"12-24"` for Christmas Eve) supporting recurring `MM-DD` and one-off `YYYY-MM-DD` dates in `America/New_York` time (`15s` cache TTL from 6:00 AM–11:00 PM ET, `60s` overnight), with unit tests in [`worker/test/index.test.js`](worker/test/index.test.js).
 - GitHub Actions `Deploy Worker` workflow (`.github/workflows/deploy.yml`) triggered on published non-prerelease GitHub Releases and called from `.github/workflows/release.yml` using `CLOUDFLARE_API_TOKEN`.
 
 ## [0.4.0] - 2026-12-13

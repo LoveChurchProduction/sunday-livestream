@@ -3,8 +3,11 @@
  *
  * Queries YouTube Data API v3 `liveBroadcasts.list` (broadcastStatus=active)
  * using an OAuth 2.0 refresh token scoped to `youtube.readonly`, and caches
- * the response at Cloudflare's edge for 60 seconds.
+ * the response at Cloudflare's edge on a time-based TTL schedule (with
+ * special-date overrides in `fast-poll-dates.js`).
  */
+
+import { FAST_POLL_DATES } from "./fast-poll-dates.js";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const ACTIVE_BROADCASTS_ENDPOINT =
@@ -19,9 +22,23 @@ const ERROR_CACHE_TTL_SECONDS = 15;
 const MIN_REPLAY_DURATION_MS = 10 * 60 * 1000; // Ignore test streams shorter than 10 minutes
 const ET_TIMEZONE = "America/New_York";
 
-export function getCacheTtlSeconds(now = new Date()) {
+export function normalizeFastPollDates(dates = FAST_POLL_DATES) {
+  return new Set(
+    [...dates]
+      .map((s) => String(s).trim())
+      .filter((s) => /^\d{2}-\d{2}$/.test(s) || /^\d{4}-\d{2}-\d{2}$/.test(s))
+  );
+}
+
+export function getCacheTtlSeconds(
+  now = new Date(),
+  fastPollDates = FAST_POLL_DATES
+) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: ET_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
@@ -33,13 +50,26 @@ export function getCacheTtlSeconds(now = new Date()) {
     if (p.type !== "literal") map[p.type] = p.value;
   }
 
-  if (map.weekday !== "Sun") {
-    return WEEKDAY_CACHE_TTL_SECONDS;
-  }
-
   const hour = Number(map.hour) % 24;
   const minute = Number(map.minute);
   const minutesSinceMidnight = hour * 60 + minute;
+
+  const monthDay = `${map.month}-${map.day}`;
+  const isoDate = `${map.year}-${monthDay}`;
+  const overrideDates = normalizeFastPollDates(fastPollDates);
+
+  // Override dates (e.g. Christmas Eve) use 15s from 6:00 AM - 11:00 PM ET
+  // and 60s overnight to stay safely within the 10k/day YouTube API quota.
+  if (overrideDates.has(isoDate) || overrideDates.has(monthDay)) {
+    if (minutesSinceMidnight >= 360 && minutesSinceMidnight < 1380) {
+      return SUNDAY_SERVICE_CACHE_TTL_SECONDS;
+    }
+    return SUNDAY_OFFPEAK_CACHE_TTL_SECONDS;
+  }
+
+  if (map.weekday !== "Sun") {
+    return WEEKDAY_CACHE_TTL_SECONDS;
+  }
 
   // 6:00 AM (360) to 1:00 PM (780) Eastern Time
   if (minutesSinceMidnight >= 360 && minutesSinceMidnight < 780) {
