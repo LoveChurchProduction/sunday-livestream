@@ -33,6 +33,7 @@ interface Props {
 
 const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
 const ET_TIMEZONE = "America/New_York"
+const COMPONENT_VERSION = "0.5.0"
 
 function getZonedParts(date: Date, timeZone: string) {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -179,7 +180,11 @@ export default function SundayLivestream(props: Props) {
                 }
                 return data
             })
-        } catch {
+        } catch (err) {
+            console.error(
+                `SundayLivestream v${COMPONENT_VERSION}: failed to fetch status`,
+                err
+            )
             setStatus((prev) => prev ?? { live: false, videoId: null })
         } finally {
             setLoading(false)
@@ -223,7 +228,7 @@ export default function SundayLivestream(props: Props) {
 
     if (loading) {
         return (
-            <div style={containerStyle}>
+            <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
                 <div style={{ textAlign: "center", opacity: 0.75, fontSize: 15 }}>
                     Checking livestream status...
                 </div>
@@ -247,7 +252,7 @@ export default function SundayLivestream(props: Props) {
         )}?${params.toString()}`
 
         return (
-            <div style={containerStyle}>
+            <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
                 <iframe
                     key={status.videoId}
                     src={embedUrl}
@@ -277,7 +282,7 @@ export default function SundayLivestream(props: Props) {
         )}?${replayParams.toString()}`
 
         return (
-            <div style={containerStyle}>
+            <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
                 <iframe
                     key={status.fallback.videoId}
                     src={replayUrl}
@@ -322,7 +327,7 @@ export default function SundayLivestream(props: Props) {
         : ""
 
     return (
-        <div style={containerStyle}>
+        <div style={containerStyle} data-component-version={COMPONENT_VERSION}>
             <div
                 style={{
                     padding: "24px 32px",
@@ -454,7 +459,7 @@ addPropertyControls(SundayLivestream, {
     pollIntervalSeconds: {
         type: ControlType.Number,
         title: "Poll Interval (s)",
-        defaultValue: 60,
+        defaultValue: 15,
         min: 15,
         max: 300,
         step: 15,

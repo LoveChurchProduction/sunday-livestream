@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Lowered the default `pollIntervalSeconds` in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) from `60` to `15` seconds to reduce switchover delay without exceeding the Worker's edge cache TTL ceiling.
+- Added `console.error` logging when status fetches fail in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) instead of silently swallowing errors.
+
+### Added
+- `COMPONENT_VERSION` constant in [`framer/SundayLivestream.tsx`](framer/SundayLivestream.tsx) (exposed as `data-component-version` on the root element and included in `console.error` logs), automatically synced by [`scripts/prepare-release.mjs`](scripts/prepare-release.mjs) on each release.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

@@ -212,4 +212,21 @@ for (const dir of ["worker", "framer"]) {
   }
 }
 
+// Sync COMPONENT_VERSION in framer/SundayLivestream.tsx
+const framerComponentPath = path.join(
+  process.cwd(),
+  "framer",
+  "SundayLivestream.tsx"
+);
+if (fs.existsSync(framerComponentPath)) {
+  const src = fs.readFileSync(framerComponentPath, "utf8");
+  const updated = src.replace(
+    /const COMPONENT_VERSION = "[^"]*"/,
+    `const COMPONENT_VERSION = "${version}"`
+  );
+  if (updated !== src) {
+    fs.writeFileSync(framerComponentPath, updated, "utf8");
+  }
+}
+
 console.log(`Prepared release v${version} (${today}).`);

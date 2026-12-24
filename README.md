@@ -110,7 +110,7 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
 4. Set its width to fill your player container (the component automatically maintains a `16:9` aspect ratio).
 5. In Framer's right-hand properties panel:
    * **Worker URL**: Paste your `https://sunday-livestream-worker.<your-subdomain>.workers.dev` URL.
-   * Configure **Fallback Replay** (on by default), **Replay Badge**, **Offline Title/Subtitle**, colors, and **Poll Interval** (default `60` seconds).
+   * Configure **Fallback Replay** (on by default), **Replay Badge**, **Offline Title/Subtitle**, colors, and **Poll Interval** (default `15` seconds).
 6. **Publish** your Framer site and verify `/sundaylive-test` before replacing the embed on `/sundaylive`.
 
 ---
