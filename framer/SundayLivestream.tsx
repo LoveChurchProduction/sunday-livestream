@@ -249,11 +249,50 @@ export default function SundayLivestream(props: Props) {
     }, [normalizedEndpointUrl, isUnconfiguredUrl, isPlaceholderUrl])
 
     React.useEffect(() => {
-        fetchStatus()
-
         const intervalMs = Math.max(15, pollIntervalSeconds) * 1000
-        const timer = setInterval(fetchStatus, intervalMs)
-        return () => clearInterval(timer)
+        let timer: ReturnType<typeof setInterval> | null = null
+
+        const startPolling = () => {
+            if (timer !== null) return
+            timer = setInterval(fetchStatus, intervalMs)
+        }
+
+        const stopPolling = () => {
+            if (timer === null) return
+            clearInterval(timer)
+            timer = null
+        }
+
+        fetchStatus()
+        if (
+            typeof document === "undefined" ||
+            document.visibilityState === "visible"
+        ) {
+            startPolling()
+        }
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "hidden") {
+                stopPolling()
+            } else {
+                fetchStatus()
+                startPolling()
+            }
+        }
+
+        if (typeof document !== "undefined") {
+            document.addEventListener("visibilitychange", handleVisibilityChange)
+        }
+
+        return () => {
+            stopPolling()
+            if (typeof document !== "undefined") {
+                document.removeEventListener(
+                    "visibilitychange",
+                    handleVisibilityChange
+                )
+            }
+        }
     }, [fetchStatus, pollIntervalSeconds])
 
     const isPreview = previewState !== "auto"
