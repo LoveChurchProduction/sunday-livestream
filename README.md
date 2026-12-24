@@ -90,6 +90,7 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
        "endedAt": "2026-12-06T17:15:00Z",
        "privacyStatus": "unlisted"
      },
+     "cacheTtlSeconds": 15,
      "checkedAt": "2026-12-13T16:15:00.000Z"
    }
    ```

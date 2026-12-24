@@ -296,7 +296,7 @@ export default {
 
       const cacheTtlSeconds = getCacheTtlSeconds();
       const response = jsonResponse(
-        payload,
+        { ...payload, cacheTtlSeconds },
         200,
         cacheTtlSeconds,
         corsHeaders
@@ -312,6 +312,7 @@ export default {
           live: false,
           videoId: null,
           error: "Unable to check livestream status",
+          cacheTtlSeconds: ERROR_CACHE_TTL_SECONDS,
           checkedAt: new Date().toISOString(),
         },
         502,

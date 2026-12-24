@@ -236,6 +236,11 @@ describe("worker.fetch", () => {
     assert.equal(body.videoId, "live-1");
     assert.equal(body.privacyStatus, "unlisted");
     assert.equal(body.fallback, null);
+    assert.equal(body.cacheTtlSeconds, getCacheTtlSeconds());
+    assert.equal(
+      res.headers.get("Cache-Control"),
+      `public, max-age=${body.cacheTtlSeconds}, s-maxage=${body.cacheTtlSeconds}`
+    );
   });
 
   it("retries once after refreshing token on 401 and falls back to completed stream", async () => {
