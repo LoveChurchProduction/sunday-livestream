@@ -43,6 +43,7 @@ interface Props {
 const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
 const ET_TIMEZONE = "America/New_York"
 const COMPONENT_VERSION = "0.5.0"
+const PLACEHOLDER_WORKER_URL_HOST = "your-subdomain.workers.dev"
 
 function getZonedParts(date: Date, timeZone: string) {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -172,16 +173,31 @@ export default function SundayLivestream(props: Props) {
     const [checking, setChecking] = React.useState<boolean>(false)
     const [nowMs, setNowMs] = React.useState<number>(() => Date.now())
 
+    const normalizedEndpointUrl = (endpointUrl || "").trim()
+    const isPlaceholderUrl = normalizedEndpointUrl.includes(
+        PLACEHOLDER_WORKER_URL_HOST
+    )
+    const isUnconfiguredUrl =
+        !normalizedEndpointUrl ||
+        !normalizedEndpointUrl.startsWith("http") ||
+        isPlaceholderUrl
+
     const fetchStatus = React.useCallback(async () => {
-        if (!endpointUrl || !endpointUrl.startsWith("http")) {
-            setLastError("Invalid or missing Worker URL")
+        if (isUnconfiguredUrl) {
+            const msg = isPlaceholderUrl
+                ? "Worker URL is still set to the placeholder"
+                : "Invalid or missing Worker URL"
+            setLastError(msg)
+            console.warn(
+                `SundayLivestream v${COMPONENT_VERSION}: ${msg}. Set the Worker URL property in Framer.`
+            )
             setLoading(false)
             return
         }
 
         try {
             setChecking(true)
-            const res = await fetch(endpointUrl, {
+            const res = await fetch(normalizedEndpointUrl, {
                 method: "GET",
                 cache: "no-store",
             })
@@ -218,7 +234,7 @@ export default function SundayLivestream(props: Props) {
             setLoading(false)
             setChecking(false)
         }
-    }, [endpointUrl])
+    }, [normalizedEndpointUrl, isUnconfiguredUrl, isPlaceholderUrl])
 
     React.useEffect(() => {
         fetchStatus()
@@ -231,18 +247,21 @@ export default function SundayLivestream(props: Props) {
     const isPreview = previewState !== "auto"
     const effectiveState: ComponentStatus = isPreview
         ? previewState
-        : loading
-          ? "loading"
-          : status?.live && status.videoId
-            ? "live"
-            : showPreviousWhenOffline && status?.fallback?.videoId
-              ? "fallback"
-              : lastError
-                ? "error"
-                : "offline"
+        : isUnconfiguredUrl
+          ? "error"
+          : loading
+            ? "loading"
+            : status?.live && status.videoId
+              ? "live"
+              : showPreviousWhenOffline && status?.fallback?.videoId
+                ? "fallback"
+                : lastError
+                  ? "error"
+                  : "offline"
 
     const showingOfflineCard =
-        effectiveState === "offline" || effectiveState === "error"
+        effectiveState === "offline" ||
+        (effectiveState === "error" && !isUnconfiguredUrl)
 
     React.useEffect(() => {
         if (!showCountdown || !showingOfflineCard) return
@@ -320,6 +339,66 @@ export default function SundayLivestream(props: Props) {
         alignItems: "center",
         justifyContent: "center",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
+    }
+
+    if (effectiveState === "error" && isUnconfiguredUrl && !isPreview) {
+        return (
+            <div style={containerStyle} {...rootDataAttrs}>
+                <div
+                    style={{
+                        padding: "24px 32px",
+                        textAlign: "center",
+                        maxWidth: 520,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: 10,
+                    }}
+                >
+                    <div
+                        style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 8,
+                            padding: "6px 12px",
+                            borderRadius: 999,
+                            backgroundColor: "rgba(239, 68, 68, 0.2)",
+                            border: "1px solid rgba(239, 68, 68, 0.5)",
+                            color: "#FCA5A5",
+                            fontSize: 12,
+                            fontWeight: 600,
+                            letterSpacing: "0.04em",
+                            textTransform: "uppercase",
+                        }}
+                    >
+                        Configuration Required
+                    </div>
+                    <h2
+                        style={{
+                            margin: 0,
+                            fontSize: "clamp(18px, 2.6vw, 24px)",
+                            fontWeight: 700,
+                            lineHeight: 1.25,
+                        }}
+                    >
+                        Worker URL Not Configured
+                    </h2>
+                    <p
+                        style={{
+                            margin: 0,
+                            fontSize: 14,
+                            lineHeight: 1.5,
+                            opacity: 0.85,
+                        }}
+                    >
+                        {isPlaceholderUrl
+                            ? `Replace the placeholder (${PLACEHOLDER_WORKER_URL_HOST}) with your deployed Cloudflare Worker URL in Framer's properties panel.`
+                            : "Enter a valid http(s) Cloudflare Worker URL in Framer's properties panel."}
+                    </p>
+                </div>
+                {debugOverlay}
+            </div>
+        )
     }
 
     if (effectiveState === "loading") {
