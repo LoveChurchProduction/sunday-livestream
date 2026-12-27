@@ -106,11 +106,13 @@ try {
     );
   }
 
+  let didUpdateCodeFile = false;
   if (codeFile.content === localContent) {
-    console.log(`${targetCodeFile} is already up to date in Framer.`);
+    console.log(`${codeFile.name} is already up to date in Framer.`);
   } else {
     await codeFile.setFileContent(localContent);
-    console.log(`Updated ${targetCodeFile} in Framer.`);
+    didUpdateCodeFile = true;
+    console.log(`Updated ${codeFile.name} in Framer.`);
 
     if (typeof codeFile.typecheck === "function") {
       const typecheckResult = await codeFile.typecheck();
@@ -140,7 +142,7 @@ try {
   }
 
   const afterChanges = flattenChangedPaths(await framer.getChangedPaths());
-  if (afterChanges.length === 0) {
+  if (!didUpdateCodeFile && afterChanges.length === 0) {
     console.log("No unpublished changes in Framer; skipping publish.");
     process.exit(0);
   }
