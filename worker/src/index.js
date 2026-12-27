@@ -67,61 +67,90 @@ function easternWallTimeToUtcMs(year, month, day, hour, minute) {
   return utcMs;
 }
 
-export function getNextSpecialService(
+const DEFAULT_SUNDAY_TIMES = [
+  { hour: 9, minute: 0 },
+  { hour: 11, minute: 0 },
+];
+
+function parseTimeEntries(times) {
+  const parsed = [];
+  for (const rawTime of times) {
+    const match = String(rawTime).trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) continue;
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) continue;
+    parsed.push({ hour, minute });
+  }
+  return parsed;
+}
+
+export function getNextService(
   now = new Date(),
   fastPollDates = FAST_POLL_DATES
 ) {
   const nowMs = now.getTime();
   const nowEt = getZonedParts(now, ET_TIMEZONE);
-  const currentYear = Number(nowEt.year);
+  const baseYear = Number(nowEt.year);
+  const baseMonth = Number(nowEt.month);
+  const baseDay = Number(nowEt.day);
 
-  let earliest = null;
-
+  // Index override entries that specify explicit service times
+  const overridesByDate = new Map();
   for (const entry of fastPollDates) {
     if (!entry || typeof entry !== "object" || !Array.isArray(entry.times)) {
       continue;
     }
-
     const dateStr = extractDateString(entry);
+    if (!/^\d{2}-\d{2}$/.test(dateStr) && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      continue;
+    }
+    const times = parseTimeEntries(entry.times);
+    if (times.length === 0) continue;
+
     const label =
       typeof entry.label === "string" && entry.label.trim()
         ? entry.label.trim()
         : null;
+    overridesByDate.set(dateStr, { times, label });
+  }
 
-    const candidateYears = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
-      ? [Number(dateStr.slice(0, 4))]
-      : /^\d{2}-\d{2}$/.test(dateStr)
-        ? [currentYear, currentYear + 1]
-        : [];
+  let earliest = null;
+  const consider = (ms, label, isOverride) => {
+    if (ms > nowMs && (!earliest || ms < earliest.ms)) {
+      earliest = { ms, label, isOverride };
+    }
+  };
 
-    const [month, day] =
-      candidateYears.length > 0
-        ? dateStr.slice(-5).split("-").map(Number)
-        : [0, 0];
+  // Scan the next 14 days (covers at least 2 Sundays + any near-term overrides)
+  for (let dayOffset = 0; dayOffset <= 14; dayOffset++) {
+    const ref = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay + dayOffset));
+    const y = ref.getUTCFullYear();
+    const m = ref.getUTCMonth() + 1;
+    const d = ref.getUTCDate();
+    const mm = String(m).padStart(2, "0");
+    const dd = String(d).padStart(2, "0");
+    const isoDate = `${y}-${mm}-${dd}`;
+    const monthDay = `${mm}-${dd}`;
 
-    if (!month || !day) continue;
+    const override =
+      overridesByDate.get(isoDate) || overridesByDate.get(monthDay) || null;
 
-    for (const rawTime of entry.times) {
-      const match = String(rawTime).trim().match(/^(\d{1,2}):(\d{2})$/);
-      if (!match) continue;
-      const hour = Number(match[1]);
-      const minute = Number(match[2]);
-      if (hour > 23 || minute > 59) continue;
-
-      for (const year of candidateYears) {
-        const candidateMs = easternWallTimeToUtcMs(
-          year,
-          month,
-          day,
-          hour,
-          minute
+    if (override) {
+      // Override replaces default Sunday 9:00 / 11:00 AM times on that date
+      for (const { hour, minute } of override.times) {
+        consider(
+          easternWallTimeToUtcMs(y, m, d, hour, minute),
+          override.label,
+          true
         );
-        if (
-          candidateMs > nowMs &&
-          (!earliest || candidateMs < earliest.ms)
-        ) {
-          earliest = { ms: candidateMs, label };
-        }
+      }
+      continue;
+    }
+
+    if (ref.getUTCDay() === 0) {
+      for (const { hour, minute } of DEFAULT_SUNDAY_TIMES) {
+        consider(easternWallTimeToUtcMs(y, m, d, hour, minute), null, false);
       }
     }
   }
@@ -130,6 +159,7 @@ export function getNextSpecialService(
     ? {
         startsAt: new Date(earliest.ms).toISOString(),
         label: earliest.label,
+        isOverride: earliest.isOverride,
       }
     : null;
 }
@@ -365,7 +395,7 @@ async function resolveLivestreamPayload(env) {
     fallback = pickLatestCompleted(completedItems);
   }
 
-  const nextSpecialService = getNextSpecialService();
+  const nextService = getNextService();
 
   return active
     ? {
@@ -375,7 +405,7 @@ async function resolveLivestreamPayload(env) {
         privacyStatus: active.status?.privacyStatus || "unlisted",
         startedAt: active.snippet?.actualStartTime || null,
         fallback: null,
-        nextSpecialService,
+        nextService,
         checkedAt: new Date().toISOString(),
       }
     : {
@@ -385,7 +415,7 @@ async function resolveLivestreamPayload(env) {
         privacyStatus: null,
         startedAt: null,
         fallback,
-        nextSpecialService,
+        nextService,
         checkedAt: new Date().toISOString(),
       };
 }

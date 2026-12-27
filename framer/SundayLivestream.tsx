@@ -7,9 +7,10 @@ interface FallbackStream {
     endedAt?: string | null
 }
 
-interface SpecialService {
+interface NextServiceInfo {
     startsAt: string
     label?: string | null
+    isOverride?: boolean
 }
 
 interface StreamStatus {
@@ -18,7 +19,7 @@ interface StreamStatus {
     title?: string | null
     startedAt?: string | null
     fallback?: FallbackStream | null
-    nextSpecialService?: SpecialService | null
+    nextService?: NextServiceInfo | null
     checkedAt?: string
     cacheTtlSeconds?: number
     pollMode?: string
@@ -162,23 +163,24 @@ function formatSpecialServiceLabel(
 
 function getNextServiceInfo(
     nowMs: number,
-    specialService: SpecialService | null | undefined,
+    workerNextService: NextServiceInfo | null | undefined,
     defaultLabel: string
 ): { targetMs: number; label: string } {
-    const nextSundayMs = getNextSundayServiceMs(nowMs)
-    const specialMs = specialService?.startsAt
-        ? Date.parse(specialService.startsAt)
+    const workerMs = workerNextService?.startsAt
+        ? Date.parse(workerNextService.startsAt)
         : Number.NaN
 
-    if (!Number.isNaN(specialMs) && specialMs > nowMs && specialMs < nextSundayMs) {
+    if (!Number.isNaN(workerMs) && workerMs > nowMs) {
         return {
-            targetMs: specialMs,
-            label: formatSpecialServiceLabel(specialMs, specialService?.label),
+            targetMs: workerMs,
+            label: workerNextService?.isOverride
+                ? formatSpecialServiceLabel(workerMs, workerNextService.label)
+                : defaultLabel,
         }
     }
 
     return {
-        targetMs: nextSundayMs,
+        targetMs: getNextSundayServiceMs(nowMs),
         label: defaultLabel,
     }
 }
@@ -661,11 +663,7 @@ export default function SundayLivestream(props: Props) {
     }
 
     const nextService = showCountdown
-        ? getNextServiceInfo(
-              nowMs,
-              status?.nextSpecialService,
-              serviceTimesLabel
-          )
+        ? getNextServiceInfo(nowMs, status?.nextService, serviceTimesLabel)
         : null
     const countdownText = nextService
         ? formatCountdown(nextService.targetMs - nowMs)

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Support for optional service `times` and `label` on `FAST_POLL_DATES` entries (`worker/src/fast-poll-dates.js`), exposing `nextSpecialService` in the Worker response so `framer/SundayLivestream.tsx` automatically counts down to upcoming off-Sunday services when sooner than Sunday 9:00 AM / 11:00 AM ET.
+- Support for optional service `times` and `label` on `FAST_POLL_DATES` entries (`worker/src/fast-poll-dates.js`), exposing `nextService` in the Worker response so `framer/SundayLivestream.tsx` handles both off-Sunday services (e.g. Christmas Eve) and overridden Sunday schedules (replacing default 9:00 AM / 11:00 AM ET on that Sunday).
 
 ### Security
 - Removed cleartext secret logging from `scripts/get-refresh-token.mjs` when skipping automatic Cloudflare upload (resolves CodeQL `js/clear-text-logging`).
