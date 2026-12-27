@@ -14,7 +14,8 @@ Use this runbook whenever:
   * [C. Verify the live Worker endpoint](#c-verify-the-live-worker-endpoint)
   * [D. Delete the old Google Client Secret & revoke departed access](#d-delete-the-old-google-client-secret--revoke-departed-access)
 * [2. Rotate `CLOUDFLARE_API_TOKEN`](#2-rotate-cloudflare_api_token)
-* [3. Sunday Morning Emergency Check](#3-sunday-morning-emergency-check)
+* [3. Rotate `FRAMER_API_KEY`](#3-rotate-framer_api_key)
+* [4. Sunday Morning Emergency Check](#4-sunday-morning-emergency-check)
 
 ---
 
@@ -73,7 +74,15 @@ Wait for the current edge cache TTL to expire (**15s** on Sunday 6:00 AM–1:00 
 
 ---
 
-## 3. Sunday Morning Emergency Check
+## 3. Rotate `FRAMER_API_KEY`
+
+1. Open your project in [Framer](https://framer.com/projects) -> **Project Settings -> API Keys** and generate a new Server API key.
+2. Update `FRAMER_API_KEY` (and `FRAMER_PROJECT_URL` if the project ever moves) in [GitHub Actions Secrets](https://github.com/LoveChurchProduction/sunday-livestream/settings/secrets/actions).
+3. Revoke/delete the old API key in Framer **Project Settings -> API Keys**.
+
+---
+
+## 4. Sunday Morning Emergency Check
 If `/sundaylive` shows offline while a stream is running:
 1. Hit your Worker URL directly—if it returns HTTP `502` (`"Unable to check livestream status"`), the `YOUTUBE_REFRESH_TOKEN` was likely revoked (e.g., after a password change).
 2. Run [Section 1A](#a-create-a-new-google-oauth-client-secret) -> [1B](#b-generate-verify-and-upload-the-new-secrets) -> [1C](#c-verify-the-live-worker-endpoint) -> [1D](#d-delete-the-old-google-client-secret--revoke-departed-access) above (~3 minutes total). No Framer republish is required.

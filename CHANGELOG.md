@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Documented GitHub Actions Framer secrets (`FRAMER_PROJECT_URL`, `FRAMER_API_KEY`), optional `FRAMER_CODE_FILE` variable, and `FRAMER_API_KEY` rotation steps in `README.md` and `docs/SECRET_ROTATION.md`.
+
 ### Changed
 - Formatted the `Checked` timestamp in the Debug Overlay (`framer/SundayLivestream.tsx`) in Eastern Time (`9:08:05 AM EST`) instead of raw UTC ISO.
 

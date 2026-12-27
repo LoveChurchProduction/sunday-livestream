@@ -126,6 +126,16 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
 
 ## Maintenance & Secret Rotation
 
+### GitHub Actions Auto-Deploy (Secrets & Variables)
+When running the **Release** workflow for a non-prerelease version, GitHub Actions automatically deploys both the Cloudflare Worker (`.github/workflows/deploy.yml`) and the Framer Code Component (`.github/workflows/deploy-framer.yml`).
+
+* **[GitHub Actions Secrets](https://github.com/LoveChurchProduction/sunday-livestream/settings/secrets/actions):**
+  * `CLOUDFLARE_API_TOKEN`: Scoped Cloudflare API Token (`Account Settings: Read`, `Workers Scripts: Edit`, `Workers Tail: Read`).
+  * `FRAMER_PROJECT_URL`: Your Framer project URL (`https://framer.com/projects/...`).
+  * `FRAMER_API_KEY`: Your Framer Server API key (from Framer Project Settings). If `FRAMER_PROJECT_URL` or `FRAMER_API_KEY` is unset, Framer sync/deploy skips cleanly.
+* **[GitHub Actions Variables](https://github.com/LoveChurchProduction/sunday-livestream/settings/variables/actions):**
+  * `FRAMER_CODE_FILE` *(optional)*: Target Code File name in Framer (defaults to `SundayLivestream.tsx`; matched case-insensitively).
+
 ### Special Service Dates (Fast Polling)
 To put non-Sunday or evening services (like Christmas Eve or Good Friday) on the faster polling schedule without logging into Cloudflare, edit [`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js):
 
