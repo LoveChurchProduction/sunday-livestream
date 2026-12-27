@@ -408,9 +408,10 @@ export default function SundayLivestream(props: Props) {
 
     const cardContainerStyle: React.CSSProperties = {
         ...containerStyle,
+        aspectRatio: "auto",
         height: "auto",
-        minHeight: "fit-content",
-        overflow: "visible",
+        minHeight: 280,
+        overflow: "hidden",
     }
 
     if (effectiveState === "error" && isUnconfiguredUrl && !isPreview) {

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Set `aspectRatio: "auto"`, `minHeight: 280`, and `overflow: "hidden"` on `cardContainerStyle` in `framer/SundayLivestream.tsx` so the rounded card background wraps the offline badge and button on mobile.
+
 ## [0.6.3] - 2026-12-27
 
 ### Added
