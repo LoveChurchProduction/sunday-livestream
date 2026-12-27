@@ -42,7 +42,7 @@ interface Props {
 
 const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
 const ET_TIMEZONE = "America/New_York"
-const COMPONENT_VERSION = "0.5.0"
+const COMPONENT_VERSION = "0.6.2"
 const PLACEHOLDER_WORKER_URL_HOST = "your-subdomain.workers.dev"
 const FETCH_TIMEOUT_MS = 10_000
 
@@ -122,6 +122,19 @@ function getNextSundayServiceMs(nowMs: number): number {
     }
 
     return nowMs + 7 * 24 * 60 * 60 * 1000
+}
+
+function formatCheckedAtEt(iso?: string): string {
+    if (!iso) return "never"
+    const ms = Date.parse(iso)
+    if (Number.isNaN(ms)) return iso
+    return new Intl.DateTimeFormat("en-US", {
+        timeZone: ET_TIMEZONE,
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+    }).format(new Date(ms))
 }
 
 function formatCountdown(msRemaining: number): string {
@@ -371,7 +384,7 @@ export default function SundayLivestream(props: Props) {
                 {lastMeta?.cacheTtlSeconds ?? "—"}s) | Client:{" "}
                 {pollIntervalSeconds}s
             </div>
-            <div>Checked: {lastMeta?.checkedAt || "never"}</div>
+            <div>Checked: {formatCheckedAtEt(lastMeta?.checkedAt)}</div>
             {lastError ? (
                 <div style={{ color: "#FCA5A5" }}>Error: {lastError}</div>
             ) : null}

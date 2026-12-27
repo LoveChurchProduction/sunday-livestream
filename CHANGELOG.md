@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Formatted the `Checked` timestamp in the Debug Overlay (`framer/SundayLivestream.tsx`) in Eastern Time (`9:08:05 AM EST`) instead of raw UTC ISO.
+
 ### Fixed
 - Included `framer/SundayLivestream.tsx` in `.github/workflows/release.yml` `git add` so `COMPONENT_VERSION` bumps from `scripts/prepare-release.mjs` are committed and tagged on each release.
 - Fixed `scripts/deploy-framer.mjs` skipping `publish()`/`deploy()` after updating a code file (`getChangedPaths()` only reports page changes, not code file edits) and logged the actual matched `codeFile.name`.
