@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Updated `.github/workflows/release.yml` to mint an installation token via `actions/create-github-app-token` (`RELEASE_APP_ID` / `RELEASE_APP_PRIVATE_KEY`) so automated release commits/tags can bypass branch protection on `main`.
+
 ### Added
 - Support for optional service `times` and `label` on `FAST_POLL_DATES` entries (`worker/src/fast-poll-dates.js`), exposing `nextService` in the Worker response so `framer/SundayLivestream.tsx` handles both off-Sunday services (e.g. Christmas Eve) and overridden Sunday schedules (replacing default 9:00 AM / 11:00 AM ET on that Sunday).
 
