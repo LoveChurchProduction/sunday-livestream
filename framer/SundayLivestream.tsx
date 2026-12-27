@@ -7,12 +7,19 @@ interface FallbackStream {
     endedAt?: string | null
 }
 
+interface NextServiceInfo {
+    startsAt: string
+    label?: string | null
+    isOverride?: boolean
+}
+
 interface StreamStatus {
     live: boolean
     videoId: string | null
     title?: string | null
     startedAt?: string | null
     fallback?: FallbackStream | null
+    nextService?: NextServiceInfo | null
     checkedAt?: string
     cacheTtlSeconds?: number
     pollMode?: string
@@ -135,6 +142,47 @@ function formatCheckedAtEt(iso?: string): string {
         second: "2-digit",
         timeZoneName: "short",
     }).format(new Date(ms))
+}
+
+function formatSpecialServiceLabel(
+    startsAtMs: number,
+    label?: string | null
+): string {
+    const formattedDate = new Intl.DateTimeFormat("en-US", {
+        timeZone: ET_TIMEZONE,
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+    }).format(new Date(startsAtMs))
+
+    return label ? `${label} • ${formattedDate}` : formattedDate
+}
+
+function getNextServiceInfo(
+    nowMs: number,
+    workerNextService: NextServiceInfo | null | undefined,
+    defaultLabel: string
+): { targetMs: number; label: string } {
+    const workerMs = workerNextService?.startsAt
+        ? Date.parse(workerNextService.startsAt)
+        : Number.NaN
+
+    if (!Number.isNaN(workerMs) && workerMs > nowMs) {
+        return {
+            targetMs: workerMs,
+            label: workerNextService?.isOverride
+                ? formatSpecialServiceLabel(workerMs, workerNextService.label)
+                : defaultLabel,
+        }
+    }
+
+    return {
+        targetMs: getNextSundayServiceMs(nowMs),
+        label: defaultLabel,
+    }
 }
 
 function formatCountdown(msRemaining: number): string {
@@ -614,9 +662,11 @@ export default function SundayLivestream(props: Props) {
         )
     }
 
-    const nextServiceMs = showCountdown ? getNextSundayServiceMs(nowMs) : 0
-    const countdownText = showCountdown
-        ? formatCountdown(nextServiceMs - nowMs)
+    const nextService = showCountdown
+        ? getNextServiceInfo(nowMs, status?.nextService, serviceTimesLabel)
+        : null
+    const countdownText = nextService
+        ? formatCountdown(nextService.targetMs - nowMs)
         : ""
 
     return (
@@ -700,9 +750,9 @@ export default function SundayLivestream(props: Props) {
                         >
                             {countdownText}
                         </span>
-                        {serviceTimesLabel ? (
+                        {nextService?.label ? (
                             <span style={{ fontSize: 12, opacity: 0.75 }}>
-                                {serviceTimesLabel}
+                                {nextService.label}
                             </span>
                         ) : null}
                     </div>

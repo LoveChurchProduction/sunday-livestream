@@ -23,12 +23,145 @@ const ERROR_CACHE_TTL_SECONDS = 15;
 const MIN_REPLAY_DURATION_MS = 10 * 60 * 1000; // Ignore test streams shorter than 10 minutes
 const ET_TIMEZONE = "America/New_York";
 
+function extractDateString(entry) {
+  if (typeof entry === "string") return entry.trim();
+  if (entry && typeof entry === "object" && typeof entry.date === "string") {
+    return entry.date.trim();
+  }
+  return "";
+}
+
 export function normalizeFastPollDates(dates = FAST_POLL_DATES) {
   return new Set(
     [...dates]
-      .map((s) => String(s).trim())
+      .map(extractDateString)
       .filter((s) => /^\d{2}-\d{2}$/.test(s) || /^\d{4}-\d{2}-\d{2}$/.test(s))
   );
+}
+
+function getZonedParts(date, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== "literal") map[p.type] = p.value;
+  }
+  return map;
+}
+
+function easternWallTimeToUtcMs(year, month, day, hour, minute) {
+  let utcMs = Date.UTC(year, month - 1, day, hour + 5, minute, 0);
+  const actual = getZonedParts(new Date(utcMs), ET_TIMEZONE);
+  const actualHour = Number(actual.hour) % 24;
+  const actualMinute = Number(actual.minute);
+  utcMs -= ((actualHour - hour) * 60 + (actualMinute - minute)) * 60_000;
+  return utcMs;
+}
+
+const DEFAULT_SUNDAY_TIMES = [
+  { hour: 9, minute: 0 },
+  { hour: 11, minute: 0 },
+];
+
+function parseTimeEntries(times) {
+  const parsed = [];
+  for (const rawTime of times) {
+    const match = String(rawTime).trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) continue;
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (hour > 23 || minute > 59) continue;
+    parsed.push({ hour, minute });
+  }
+  return parsed;
+}
+
+export function getNextService(
+  now = new Date(),
+  fastPollDates = FAST_POLL_DATES
+) {
+  const nowMs = now.getTime();
+  const nowEt = getZonedParts(now, ET_TIMEZONE);
+  const baseYear = Number(nowEt.year);
+  const baseMonth = Number(nowEt.month);
+  const baseDay = Number(nowEt.day);
+
+  // Index override entries that specify explicit service times
+  const overridesByDate = new Map();
+  for (const entry of fastPollDates) {
+    if (!entry || typeof entry !== "object" || !Array.isArray(entry.times)) {
+      continue;
+    }
+    const dateStr = extractDateString(entry);
+    if (!/^\d{2}-\d{2}$/.test(dateStr) && !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      continue;
+    }
+    const times = parseTimeEntries(entry.times);
+    if (times.length === 0) continue;
+
+    const label =
+      typeof entry.label === "string" && entry.label.trim()
+        ? entry.label.trim()
+        : null;
+    overridesByDate.set(dateStr, { times, label });
+  }
+
+  let earliest = null;
+  const consider = (ms, label, isOverride) => {
+    if (ms > nowMs && (!earliest || ms < earliest.ms)) {
+      earliest = { ms, label, isOverride };
+    }
+  };
+
+  // Scan the next 14 days (covers at least 2 Sundays + any near-term overrides)
+  for (let dayOffset = 0; dayOffset <= 14; dayOffset++) {
+    const ref = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay + dayOffset));
+    const y = ref.getUTCFullYear();
+    const m = ref.getUTCMonth() + 1;
+    const d = ref.getUTCDate();
+    const mm = String(m).padStart(2, "0");
+    const dd = String(d).padStart(2, "0");
+    const isoDate = `${y}-${mm}-${dd}`;
+    const monthDay = `${mm}-${dd}`;
+
+    const override =
+      overridesByDate.get(isoDate) || overridesByDate.get(monthDay) || null;
+
+    if (override) {
+      // Override replaces default Sunday 9:00 / 11:00 AM times on that date
+      for (const { hour, minute } of override.times) {
+        consider(
+          easternWallTimeToUtcMs(y, m, d, hour, minute),
+          override.label,
+          true
+        );
+      }
+      continue;
+    }
+
+    if (ref.getUTCDay() === 0) {
+      for (const { hour, minute } of DEFAULT_SUNDAY_TIMES) {
+        consider(easternWallTimeToUtcMs(y, m, d, hour, minute), null, false);
+      }
+    }
+  }
+
+  return earliest
+    ? {
+        startsAt: new Date(earliest.ms).toISOString(),
+        label: earliest.label,
+        isOverride: earliest.isOverride,
+      }
+    : null;
 }
 
 export function getPollSettings(
@@ -262,6 +395,8 @@ async function resolveLivestreamPayload(env) {
     fallback = pickLatestCompleted(completedItems);
   }
 
+  const nextService = getNextService();
+
   return active
     ? {
         live: true,
@@ -270,6 +405,7 @@ async function resolveLivestreamPayload(env) {
         privacyStatus: active.status?.privacyStatus || "unlisted",
         startedAt: active.snippet?.actualStartTime || null,
         fallback: null,
+        nextService,
         checkedAt: new Date().toISOString(),
       }
     : {
@@ -279,6 +415,7 @@ async function resolveLivestreamPayload(env) {
         privacyStatus: null,
         startedAt: null,
         fallback,
+        nextService,
         checkedAt: new Date().toISOString(),
       };
 }
