@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Removed cleartext secret logging from `scripts/get-refresh-token.mjs` when skipping automatic Cloudflare upload (resolves CodeQL `js/clear-text-logging`).
+- Added explicit least-privilege `permissions: contents: read` to `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, and `.github/workflows/deploy-framer.yml` (resolves CodeQL `actions/missing-workflow-permissions`).
+
 ## [0.6.4] - 2026-12-27
 
 ### Fixed
