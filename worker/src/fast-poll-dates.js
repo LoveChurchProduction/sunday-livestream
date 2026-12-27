@@ -4,10 +4,13 @@
  *   - 15s cache TTL from 6:00 AM to 11:00 PM ET
  *   - 60s cache TTL overnight (11:00 PM to 6:00 AM ET)
  *
- * Supported formats:
- *   - "MM-DD"      recurring every year (e.g. "12-24")
- *   - "YYYY-MM-DD" one-off specific date (e.g. "2027-03-26")
+ * Supported entry formats:
+ *   - "MM-DD"      recurring every year (fast-poll only)
+ *   - "YYYY-MM-DD" one-off specific date (fast-poll only)
+ *   - { date: "MM-DD" | "YYYY-MM-DD", times: ["17:00", "19:00"], label?: "Christmas Eve" }
+ *     fast-poll + feeds the next upcoming service countdown in Framer
  */
 export const FAST_POLL_DATES = [
-  "12-24", // Christmas Eve
+  { date: "12-24", times: ["14:30", "16:15", "18:00"], label: "Christmas Eve" },
+  // { date: "2027-03-26", times: ["19:00"], label: "Good Friday" },
 ];

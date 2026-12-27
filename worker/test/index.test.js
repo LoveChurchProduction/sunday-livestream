@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import worker, {
   getCacheTtlSeconds,
+  getNextSpecialService,
   getPollSettings,
   normalizeFastPollDates,
   pickLatestCompleted,
@@ -136,15 +137,82 @@ describe("getPollSettings", () => {
 });
 
 describe("normalizeFastPollDates", () => {
-  it("keeps valid MM-DD and YYYY-MM-DD entries and ignores invalid values", () => {
+  it("keeps valid MM-DD, YYYY-MM-DD, and object entries and ignores invalid values", () => {
     const parsed = normalizeFastPollDates([
       "12-24",
       " 2027-03-26 ",
+      { date: "04-02", times: ["19:00"], label: "Good Friday" },
       "invalid",
       "12/25",
       "",
     ]);
-    assert.deepEqual([...parsed], ["12-24", "2027-03-26"]);
+    assert.deepEqual([...parsed], ["12-24", "2027-03-26", "04-02"]);
+  });
+});
+
+describe("getNextSpecialService", () => {
+  it("returns the earliest upcoming special service in EST and EDT", () => {
+    const dates = [
+      "12-24",
+      { date: "12-24", times: ["17:00", "19:00"], label: "Christmas Eve" },
+      { date: "2027-03-26", times: ["19:00"], label: "Good Friday" },
+    ];
+
+    const first = getNextSpecialService(new Date("2026-12-24T20:00:00Z"), dates);
+    assert.deepEqual(first, {
+      startsAt: "2026-12-24T22:00:00.000Z",
+      label: "Christmas Eve",
+    });
+
+    const second = getNextSpecialService(new Date("2026-12-24T22:30:00Z"), dates);
+    assert.deepEqual(second, {
+      startsAt: "2026-12-25T00:00:00.000Z",
+      label: "Christmas Eve",
+    });
+
+    const third = getNextSpecialService(new Date("2027-03-26T15:00:00Z"), dates);
+    assert.deepEqual(third, {
+      startsAt: "2027-03-26T23:00:00.000Z",
+      label: "Good Friday",
+    });
+  });
+
+  it("advances through multiple times on the same off-Sunday date (e.g. 14:30, 16:14, 18:00)", () => {
+    const dates = [
+      {
+        date: "12-24",
+        times: ["14:30", "16:15", "18:00"],
+        label: "Christmas Eve",
+      },
+    ];
+
+    // 13:00 EST (18:00Z) -> 14:30 EST (19:30Z)
+    assert.deepEqual(
+      getNextSpecialService(new Date("2026-12-24T18:00:00Z"), dates),
+      { startsAt: "2026-12-24T19:30:00.000Z", label: "Christmas Eve" }
+    );
+
+    // 15:00 EST (20:00Z) -> 16:15 EST (21:15Z)
+    assert.deepEqual(
+      getNextSpecialService(new Date("2026-12-24T20:00:00Z"), dates),
+      { startsAt: "2026-12-24T21:15:00.000Z", label: "Christmas Eve" }
+    );
+
+    // 16:30 EST (21:30Z) -> 18:00 EST (23:00Z)
+    assert.deepEqual(
+      getNextSpecialService(new Date("2026-12-24T21:30:00Z"), dates),
+      { startsAt: "2026-12-24T23:00:00.000Z", label: "Christmas Eve" }
+    );
+  });
+
+  it("rolls recurring MM-DD entries into the next year after the last time passes", () => {
+    const nextYear = getNextSpecialService(new Date("2026-12-25T01:00:00Z"), [
+      { date: "12-24", times: ["17:00"], label: "Christmas Eve" },
+    ]);
+    assert.deepEqual(nextYear, {
+      startsAt: "2027-12-24T22:00:00.000Z",
+      label: "Christmas Eve",
+    });
   });
 });
 

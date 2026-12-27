@@ -23,12 +23,115 @@ const ERROR_CACHE_TTL_SECONDS = 15;
 const MIN_REPLAY_DURATION_MS = 10 * 60 * 1000; // Ignore test streams shorter than 10 minutes
 const ET_TIMEZONE = "America/New_York";
 
+function extractDateString(entry) {
+  if (typeof entry === "string") return entry.trim();
+  if (entry && typeof entry === "object" && typeof entry.date === "string") {
+    return entry.date.trim();
+  }
+  return "";
+}
+
 export function normalizeFastPollDates(dates = FAST_POLL_DATES) {
   return new Set(
     [...dates]
-      .map((s) => String(s).trim())
+      .map(extractDateString)
       .filter((s) => /^\d{2}-\d{2}$/.test(s) || /^\d{4}-\d{2}-\d{2}$/.test(s))
   );
+}
+
+function getZonedParts(date, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== "literal") map[p.type] = p.value;
+  }
+  return map;
+}
+
+function easternWallTimeToUtcMs(year, month, day, hour, minute) {
+  let utcMs = Date.UTC(year, month - 1, day, hour + 5, minute, 0);
+  const actual = getZonedParts(new Date(utcMs), ET_TIMEZONE);
+  const actualHour = Number(actual.hour) % 24;
+  const actualMinute = Number(actual.minute);
+  utcMs -= ((actualHour - hour) * 60 + (actualMinute - minute)) * 60_000;
+  return utcMs;
+}
+
+export function getNextSpecialService(
+  now = new Date(),
+  fastPollDates = FAST_POLL_DATES
+) {
+  const nowMs = now.getTime();
+  const nowEt = getZonedParts(now, ET_TIMEZONE);
+  const currentYear = Number(nowEt.year);
+
+  let earliest = null;
+
+  for (const entry of fastPollDates) {
+    if (!entry || typeof entry !== "object" || !Array.isArray(entry.times)) {
+      continue;
+    }
+
+    const dateStr = extractDateString(entry);
+    const label =
+      typeof entry.label === "string" && entry.label.trim()
+        ? entry.label.trim()
+        : null;
+
+    const candidateYears = /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+      ? [Number(dateStr.slice(0, 4))]
+      : /^\d{2}-\d{2}$/.test(dateStr)
+        ? [currentYear, currentYear + 1]
+        : [];
+
+    const [month, day] =
+      candidateYears.length > 0
+        ? dateStr.slice(-5).split("-").map(Number)
+        : [0, 0];
+
+    if (!month || !day) continue;
+
+    for (const rawTime of entry.times) {
+      const match = String(rawTime).trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) continue;
+      const hour = Number(match[1]);
+      const minute = Number(match[2]);
+      if (hour > 23 || minute > 59) continue;
+
+      for (const year of candidateYears) {
+        const candidateMs = easternWallTimeToUtcMs(
+          year,
+          month,
+          day,
+          hour,
+          minute
+        );
+        if (
+          candidateMs > nowMs &&
+          (!earliest || candidateMs < earliest.ms)
+        ) {
+          earliest = { ms: candidateMs, label };
+        }
+      }
+    }
+  }
+
+  return earliest
+    ? {
+        startsAt: new Date(earliest.ms).toISOString(),
+        label: earliest.label,
+      }
+    : null;
 }
 
 export function getPollSettings(
@@ -262,6 +365,8 @@ async function resolveLivestreamPayload(env) {
     fallback = pickLatestCompleted(completedItems);
   }
 
+  const nextSpecialService = getNextSpecialService();
+
   return active
     ? {
         live: true,
@@ -270,6 +375,7 @@ async function resolveLivestreamPayload(env) {
         privacyStatus: active.status?.privacyStatus || "unlisted",
         startedAt: active.snippet?.actualStartTime || null,
         fallback: null,
+        nextSpecialService,
         checkedAt: new Date().toISOString(),
       }
     : {
@@ -279,6 +385,7 @@ async function resolveLivestreamPayload(env) {
         privacyStatus: null,
         startedAt: null,
         fallback,
+        nextSpecialService,
         checkedAt: new Date().toISOString(),
       };
 }

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Support for optional service `times` and `label` on `FAST_POLL_DATES` entries (`worker/src/fast-poll-dates.js`), exposing `nextSpecialService` in the Worker response so `framer/SundayLivestream.tsx` automatically counts down to upcoming off-Sunday services when sooner than Sunday 9:00 AM / 11:00 AM ET.
+
 ### Security
 - Removed cleartext secret logging from `scripts/get-refresh-token.mjs` when skipping automatic Cloudflare upload (resolves CodeQL `js/clear-text-logging`).
 - Added explicit least-privilege `permissions: contents: read` to `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`, and `.github/workflows/deploy-framer.yml` (resolves CodeQL `actions/missing-workflow-permissions`).
