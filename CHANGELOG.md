@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-27
+
 ### Added
 - Documented GitHub Actions Framer secrets (`FRAMER_PROJECT_URL`, `FRAMER_API_KEY`), optional `FRAMER_CODE_FILE` variable, and `FRAMER_API_KEY` rotation steps in `README.md` and `docs/SECRET_ROTATION.md`.
 
@@ -97,7 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.2...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.5.0...v0.6.0

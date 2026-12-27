@@ -42,7 +42,7 @@ interface Props {
 
 const SERVICE_HOURS_ET = [9, 11] // 9:00 AM and 11:00 AM America/New_York
 const ET_TIMEZONE = "America/New_York"
-const COMPONENT_VERSION = "0.6.2"
+const COMPONENT_VERSION = "0.6.3"
 const PLACEHOLDER_WORKER_URL_HOST = "your-subdomain.workers.dev"
 const FETCH_TIMEOUT_MS = 10_000
 
