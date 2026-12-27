@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
 ### Fixed
 - Made code file lookup in `scripts/deploy-framer.mjs` case-insensitive (matching `Sundaylivestream.tsx` and `SundayLivestream.tsx`) and added optional `FRAMER_CODE_FILE` repo variable support in `.github/workflows/deploy-framer.yml`.
 
@@ -85,7 +87,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.1...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.4.0...v0.5.0
