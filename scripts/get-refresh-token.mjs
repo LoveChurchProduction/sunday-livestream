@@ -159,12 +159,9 @@ async function main() {
         }
         console.log("\nAll 3 secrets uploaded to Cloudflare Worker.");
       } else {
-        console.log("\nSave these three values as Cloudflare Worker secrets:\n");
-        console.log(`YOUTUBE_CLIENT_ID:     ${clientId}`);
-        console.log(`YOUTUBE_CLIENT_SECRET: ${clientSecret}`);
-        console.log(`YOUTUBE_REFRESH_TOKEN: ${tokenData.refresh_token}`);
         console.log(
-          "\nRun inside worker/:\n" +
+          "\nSkipped automatic upload. Secrets were not printed to the terminal.\n" +
+            "Re-run this script and answer 'y' to upload directly, or run inside worker/:\n" +
             "  npx wrangler secret put YOUTUBE_CLIENT_ID\n" +
             "  npx wrangler secret put YOUTUBE_CLIENT_SECRET\n" +
             "  npx wrangler secret put YOUTUBE_REFRESH_TOKEN\n"
