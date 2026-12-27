@@ -156,8 +156,9 @@ function isValidCalendarDate(dateStr) {
 }
 
 describe("FAST_POLL_DATES config", () => {
-  it("contains only valid dates, 24h HH:MM times, and optional non-empty labels", () => {
+  it("contains only unique valid dates, 24h HH:MM times, and optional non-empty labels", () => {
     assert.ok(Array.isArray(FAST_POLL_DATES));
+    const seenDates = new Set();
     for (const entry of FAST_POLL_DATES) {
       const isString = typeof entry === "string";
       const isObject =
@@ -169,6 +170,11 @@ describe("FAST_POLL_DATES config", () => {
         isValidCalendarDate(dateStr),
         `Invalid FAST_POLL_DATES date: "${dateStr}"`
       );
+      assert.ok(
+        !seenDates.has(dateStr),
+        `Duplicate FAST_POLL_DATES entry: "${dateStr}"`
+      );
+      seenDates.add(dateStr);
 
       if (isObject) {
         if (entry.times !== undefined) {
