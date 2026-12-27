@@ -527,4 +527,73 @@ describe("worker.fetch", () => {
       assert.equal(data.videoId, "live-shared");
     }
   });
+
+  it("enforces ALLOWED_ORIGINS with wildcard Framer canvas support across cache hits", async () => {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("oauth2.googleapis.com/token")) {
+        return Response.json({ access_token: "tok-cors", expires_in: 3600 });
+      }
+      if (String(url).includes("broadcastStatus=active")) {
+        return Response.json({ items: [] });
+      }
+      if (String(url).includes("broadcastStatus=completed")) {
+        return Response.json({ items: [] });
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const corsEnv = {
+      ...ENV,
+      ALLOWED_ORIGINS:
+        "https://lovechurch.co,https://www.lovechurch.co,https://*.framercanvas.com",
+    };
+
+    const ctx = createMockCtx();
+
+    // Exact allowed origin (populates cache)
+    const allowedRes = await worker.fetch(
+      new Request("https://example.workers.dev/", {
+        headers: { Origin: "https://lovechurch.co" },
+      }),
+      corsEnv,
+      ctx
+    );
+    await ctx.flush();
+    assert.equal(
+      allowedRes.headers.get("Access-Control-Allow-Origin"),
+      "https://lovechurch.co"
+    );
+
+    // Wildcard Framer canvas origin (cache hit)
+    const canvasRes = await worker.fetch(
+      new Request("https://example.workers.dev/", {
+        headers: { Origin: "https://project-abc.framercanvas.com" },
+      }),
+      corsEnv,
+      ctx
+    );
+    assert.equal(
+      canvasRes.headers.get("Access-Control-Allow-Origin"),
+      "https://project-abc.framercanvas.com"
+    );
+
+    // Disallowed lookalike & third-party origins (cache hit must not leak previous ACAO)
+    const lookalikeRes = await worker.fetch(
+      new Request("https://example.workers.dev/", {
+        headers: { Origin: "https://evil-framercanvas.com" },
+      }),
+      corsEnv,
+      ctx
+    );
+    assert.equal(lookalikeRes.headers.get("Access-Control-Allow-Origin"), null);
+
+    const otherRes = await worker.fetch(
+      new Request("https://example.workers.dev/", {
+        headers: { Origin: "https://example.com" },
+      }),
+      corsEnv,
+      ctx
+    );
+    assert.equal(otherRes.headers.get("Access-Control-Allow-Origin"), null);
+  });
 });

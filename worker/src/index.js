@@ -240,6 +240,35 @@ let cachedAccessToken = null;
 let cachedAccessTokenExpiresAt = 0;
 let inFlightCheck = null;
 
+function isOriginAllowed(origin, allowedPatterns) {
+  if (!origin) return false;
+  if (allowedPatterns.includes("*")) return true;
+
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  for (const pattern of allowedPatterns) {
+    if (pattern === origin) return true;
+
+    const wildcardMatch = pattern.match(/^(https?:)\/\/\*\.(.+)$/i);
+    if (!wildcardMatch) continue;
+
+    const [, scheme, suffix] = wildcardMatch;
+    if (
+      parsedOrigin.protocol.toLowerCase() === scheme.toLowerCase() &&
+      parsedOrigin.hostname.toLowerCase().endsWith(`.${suffix.toLowerCase()}`)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function getCorsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "*")
@@ -247,17 +276,19 @@ function getCorsHeaders(request, env) {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  let allowOrigin = "*";
-  if (!allowed.includes("*")) {
-    allowOrigin = allowed.includes(origin) ? origin : allowed[0] || "";
-  }
-
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
+  const headers = {
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     Vary: "Origin",
   };
+
+  if (allowed.includes("*")) {
+    headers["Access-Control-Allow-Origin"] = "*";
+  } else if (isOriginAllowed(origin, allowed)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+
+  return headers;
 }
 
 function jsonResponse(body, status, ttlSeconds, corsHeaders) {
@@ -443,6 +474,7 @@ export default {
     if (cached) {
       // Re-attach dynamic CORS headers if Origin varies
       const response = new Response(cached.body, cached);
+      response.headers.delete("Access-Control-Allow-Origin");
       Object.entries(corsHeaders).forEach(([k, v]) => response.headers.set(k, v));
       return response;
     }
