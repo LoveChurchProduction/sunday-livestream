@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Fixed mobile vertical clipping on the offline and configuration-error cards in `framer/SundayLivestream.tsx` by allowing the card container to expand beyond `16:9` (`height: auto`, `minHeight: fit-content`, responsive padding/gaps).
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

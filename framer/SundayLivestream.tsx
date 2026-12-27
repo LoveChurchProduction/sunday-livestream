@@ -390,14 +390,22 @@ export default function SundayLivestream(props: Props) {
         alignItems: "center",
         justifyContent: "center",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
+        boxSizing: "border-box",
+    }
+
+    const cardContainerStyle: React.CSSProperties = {
+        ...containerStyle,
+        height: "auto",
+        minHeight: "fit-content",
+        overflow: "visible",
     }
 
     if (effectiveState === "error" && isUnconfiguredUrl && !isPreview) {
         return (
-            <div style={containerStyle} {...rootDataAttrs}>
+            <div style={cardContainerStyle} {...rootDataAttrs}>
                 <div
                     style={{
-                        padding: "24px 32px",
+                        padding: "clamp(16px, 3.5vw, 32px)",
                         textAlign: "center",
                         maxWidth: 520,
                         display: "flex",
@@ -598,16 +606,17 @@ export default function SundayLivestream(props: Props) {
         : ""
 
     return (
-        <div style={containerStyle} {...rootDataAttrs}>
+        <div style={cardContainerStyle} {...rootDataAttrs}>
             <div
                 style={{
-                    padding: "24px 32px",
+                    padding: "clamp(16px, 3.5vw, 32px)",
                     textAlign: "center",
                     maxWidth: 520,
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
-                    gap: 12,
+                    gap: "clamp(8px, 1.8vw, 12px)",
+                    boxSizing: "border-box",
                 }}
             >
                 <div
