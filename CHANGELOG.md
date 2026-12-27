@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
 ### Fixed
 - Fixed mobile vertical clipping on the offline and configuration-error cards in `framer/SundayLivestream.tsx` by allowing the card container to expand beyond `16:9` (`height: auto`, `minHeight: fit-content`, responsive padding/gaps).
 
@@ -80,7 +82,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.0...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.3.0...v0.4.0
