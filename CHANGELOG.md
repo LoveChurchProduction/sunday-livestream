@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Locked down `ALLOWED_ORIGINS` in `worker/wrangler.toml` to `https://lovechurch.co`, `https://www.lovechurch.co`, and `https://*.framercanvas.com`, added wildcard subdomain matching in `worker/src/index.js`, and ensured disallowed origins never receive a cached `Access-Control-Allow-Origin` header.
+
 ## [0.7.0] - 2026-12-27
 
 ### Changed
