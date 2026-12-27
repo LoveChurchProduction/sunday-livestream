@@ -34,4 +34,5 @@ jobs:
         env:
           FRAMER_PROJECT_URL: ${{ secrets.FRAMER_PROJECT_URL }}
           FRAMER_API_KEY: ${{ secrets.FRAMER_API_KEY }}
+          FRAMER_CODE_FILE: ${{ vars.FRAMER_CODE_FILE }}
         run: node scripts/deploy-framer.mjs

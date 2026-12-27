@@ -20,6 +20,11 @@ const repoRoot = path.resolve(__dirname, "..");
 
 const projectUrl = (process.env.FRAMER_PROJECT_URL || "").trim();
 const apiKey = (process.env.FRAMER_API_KEY || "").trim();
+const targetCodeFile = (
+  process.env.FRAMER_CODE_FILE || "SundayLivestream.tsx"
+).trim();
+const targetFileLower = targetCodeFile.toLowerCase();
+const targetBaseLower = targetFileLower.replace(/\.tsx$/i, "");
 
 function redactUrls(text) {
   let out = String(text ?? "");
@@ -63,21 +68,25 @@ function flattenChangedPaths(changedPaths) {
 }
 
 function isSundayLivestreamPath(p) {
-  return p.toLowerCase().includes("sundaylivestream");
+  return p.toLowerCase().includes(targetBaseLower);
 }
 
 async function findComponentFile(framer) {
-  const direct = await framer.getCodeFile("SundayLivestream.tsx");
+  const direct = await framer.getCodeFile(targetCodeFile);
   if (direct) return direct;
 
   const allFiles = await framer.getCodeFiles();
   return (
-    allFiles.find(
-      (f) =>
-        f.name === "SundayLivestream.tsx" ||
-        f.name === "SundayLivestream" ||
-        String(f.path || "").endsWith("SundayLivestream.tsx")
-    ) || null
+    allFiles.find((f) => {
+      const name = String(f.name || "").toLowerCase();
+      const filePath = String(f.path || "").toLowerCase();
+      return (
+        name === targetFileLower ||
+        name === targetBaseLower ||
+        filePath.endsWith(`/${targetFileLower}`) ||
+        filePath === targetFileLower
+      );
+    }) || null
   );
 }
 
@@ -93,15 +102,15 @@ try {
   const codeFile = await findComponentFile(framer);
   if (!codeFile) {
     throw new Error(
-      "Code file SundayLivestream.tsx not found in Framer project. Create it once in Framer first."
+      `Code file ${targetCodeFile} not found in Framer project. Create it once in Framer first.`
     );
   }
 
   if (codeFile.content === localContent) {
-    console.log("SundayLivestream.tsx is already up to date in Framer.");
+    console.log(`${targetCodeFile} is already up to date in Framer.`);
   } else {
     await codeFile.setFileContent(localContent);
-    console.log("Updated SundayLivestream.tsx in Framer.");
+    console.log(`Updated ${targetCodeFile} in Framer.`);
 
     if (typeof codeFile.typecheck === "function") {
       const typecheckResult = await codeFile.typecheck();

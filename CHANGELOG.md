@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Made code file lookup in `scripts/deploy-framer.mjs` case-insensitive (matching `Sundaylivestream.tsx` and `SundayLivestream.tsx`) and added optional `FRAMER_CODE_FILE` repo variable support in `.github/workflows/deploy-framer.yml`.
+
 ## [0.6.1] - 2026-12-27
 
 ### Fixed
