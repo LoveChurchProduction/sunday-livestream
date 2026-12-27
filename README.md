@@ -136,19 +136,21 @@ When running the **Release** workflow for a non-prerelease version, GitHub Actio
 * **[GitHub Actions Variables](https://github.com/LoveChurchProduction/sunday-livestream/settings/variables/actions):**
   * `FRAMER_CODE_FILE` *(optional)*: Target Code File name in Framer (defaults to `SundayLivestream.tsx`; matched case-insensitively).
 
-### Special Service Dates (Fast Polling)
-To put non-Sunday or evening services (like Christmas Eve or Good Friday) on the faster polling schedule without logging into Cloudflare, edit [`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js):
+### Special Service Dates & Schedule Overrides
+To put non-Sunday or evening services (like Christmas Eve or Good Friday) on the faster polling schedule—or override a Sunday's service times—edit [`worker/src/fast-poll-dates.js`](worker/src/fast-poll-dates.js):
 
 ```js
 export const FAST_POLL_DATES = [
-  "12-24", // Christmas Eve
-  // "2027-03-26", // Good Friday (one-off YYYY-MM-DD)
+  { date: "12-24", times: ["14:30", "16:15", "18:00"], label: "Christmas Eve" },
+  // { date: "2026-12-06", times: ["08:00", "09:30"], label: "Special Sunday Schedule" },
+  // { date: "2027-03-26", times: ["19:00"], label: "Good Friday" },
 ];
 ```
 
 - **`MM-DD`**: repeats every year.
 - **`YYYY-MM-DD`**: applies to a single date only.
-- Listed dates (in `America/New_York` time) use a **15s** edge cache TTL from **6:00 AM–11:00 PM ET** and **60s** overnight to stay safely within YouTube's 10,000 units/day API quota.
+- **`times` & `label`** *(optional)*: 24-hour `HH:MM` Eastern times (`America/New_York`) fed into the Framer countdown. When set on a Sunday, they replace the default `9:00 AM` & `11:00 AM` times for that date.
+- Listed dates use a **15s** edge cache TTL from **6:00 AM–11:00 PM ET** and **60s** overnight to stay safely within YouTube's 10,000 units/day API quota.
 - After merging to `main`, publishing a GitHub Release automatically deploys the updated Worker via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
 
 ### Secret Rotation
