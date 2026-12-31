@@ -29,6 +29,14 @@ interface StreamStatus {
 type PreviewState = "auto" | "live" | "fallback" | "offline"
 type ComponentStatus = "loading" | "live" | "fallback" | "offline" | "error"
 
+interface ResponsiveImageValue {
+    src?: string
+    srcSet?: string
+    alt?: string
+    positionX?: string
+    positionY?: string
+}
+
 interface Props {
     endpointUrl: string
     pollIntervalSeconds: number
@@ -39,6 +47,7 @@ interface Props {
     serviceTimesLabel: string
     offlineTitle: string
     offlineSubtitle: string
+    offlineImage?: ResponsiveImageValue
     backgroundColor: string
     textColor: string
     accentColor: string
@@ -215,6 +224,7 @@ export default function SundayLivestream(props: Props) {
         serviceTimesLabel,
         offlineTitle,
         offlineSubtitle,
+        offlineImage,
         backgroundColor,
         textColor,
         accentColor,
@@ -233,7 +243,22 @@ export default function SundayLivestream(props: Props) {
     const [lastError, setLastError] = React.useState<string | null>(null)
     const [loading, setLoading] = React.useState<boolean>(true)
     const [checking, setChecking] = React.useState<boolean>(false)
+    const [offlineImageError, setOfflineImageError] =
+        React.useState<boolean>(false)
     const [nowMs, setNowMs] = React.useState<number>(() => Date.now())
+
+    const offlineImageSrc = (offlineImage?.src || "").trim()
+    const offlineImageSrcSet = offlineImage?.srcSet || undefined
+    const offlineImageObjectPosition =
+        offlineImage?.positionX || offlineImage?.positionY
+            ? `${offlineImage.positionX || "50%"} ${offlineImage.positionY || "50%"}`
+            : "center"
+    const isValidOfflineImageUrl = /^https?:\/\//i.test(offlineImageSrc)
+    const showOfflineImage = isValidOfflineImageUrl && !offlineImageError
+
+    React.useEffect(() => {
+        setOfflineImageError(false)
+    }, [offlineImageSrc])
 
     const normalizedEndpointUrl = (endpointUrl || "").trim()
     const isPlaceholderUrl = normalizedEndpointUrl.includes(
@@ -671,8 +696,39 @@ export default function SundayLivestream(props: Props) {
 
     return (
         <div style={cardContainerStyle} {...rootDataAttrs}>
+            {showOfflineImage ? (
+                <>
+                    <img
+                        src={offlineImageSrc}
+                        srcSet={offlineImageSrcSet}
+                        alt=""
+                        aria-hidden="true"
+                        onError={() => setOfflineImageError(true)}
+                        style={{
+                            position: "absolute",
+                            inset: 0,
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                            objectPosition: offlineImageObjectPosition,
+                            pointerEvents: "none",
+                        }}
+                    />
+                    <div
+                        aria-hidden="true"
+                        style={{
+                            position: "absolute",
+                            inset: 0,
+                            backgroundColor: "rgba(0, 0, 0, 0.55)",
+                            pointerEvents: "none",
+                        }}
+                    />
+                </>
+            ) : null}
             <div
                 style={{
+                    position: "relative",
+                    zIndex: 1,
                     padding: "clamp(16px, 3.5vw, 32px)",
                     textAlign: "center",
                     maxWidth: 520,
@@ -846,6 +902,10 @@ addPropertyControls(SundayLivestream, {
         title: "Offline Subtitle",
         defaultValue:
             "Join us live every Sunday! The stream will appear here automatically 5 minutes before service.",
+    },
+    offlineImage: {
+        type: ControlType.ResponsiveImage,
+        title: "Offline Image",
     },
     backgroundColor: {
         type: ControlType.Color,
