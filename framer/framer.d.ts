@@ -5,6 +5,7 @@ declare module "framer" {
     Boolean = "boolean",
     Color = "color",
     Enum = "enum",
+    ResponsiveImage = "responsiveimage",
   }
 
   export interface PropertyControl<Props = Record<string, unknown>> {

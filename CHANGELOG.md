@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Optional `offlineImage` image picker (`ControlType.ResponsiveImage`) in `framer/SundayLivestream.tsx` so the offline card can display a custom background graphic with responsive `srcSet`, focal point support, a subtle readability scrim, and automatic fallback to `backgroundColor` on load error.
+
 ### Security
 - Locked down `ALLOWED_ORIGINS` in `worker/wrangler.toml` to `https://lovechurch.co`, `https://www.lovechurch.co`, and `https://*.framercanvas.com`, added wildcard subdomain matching in `worker/src/index.js`, and ensured disallowed origins never receive a cached `Access-Control-Allow-Origin` header.
 
