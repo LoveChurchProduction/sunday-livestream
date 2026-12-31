@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
 ### Added
 - Optional `offlineImage` image picker (`ControlType.ResponsiveImage`) in `framer/SundayLivestream.tsx` so the offline card can display a custom background graphic with responsive `srcSet`, focal point support, a subtle readability scrim, and automatic fallback to `backgroundColor` on load error.
 
@@ -122,7 +124,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.7.0...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.2...v0.6.3
