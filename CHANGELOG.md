@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Switched `.github/workflows/release.yml` from the deprecated `app-id` input (`RELEASE_APP_ID`) to `client-id` (`RELEASE_APP_CLIENT_ID`) for `actions/create-github-app-token`.
+
 ## [0.8.0] - 2026-12-31
 
 ### Added
