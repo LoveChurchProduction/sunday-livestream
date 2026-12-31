@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-31
+
 ### Changed
 - Switched `.github/workflows/release.yml` from the deprecated `app-id` input (`RELEASE_APP_ID`) to `client-id` (`RELEASE_APP_CLIENT_ID`) for `actions/create-github-app-token`.
 
@@ -127,7 +129,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Setup and deployment instructions in `README.md`.
 - Project `.gitignore` excluding `node_modules/`, `.wrangler/`, `.dev.vars`, `.env*`, and OS metadata files.
 
-[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.8.0...HEAD
+[unreleased]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.4...v0.7.0
 [0.6.4]: https://github.com/LoveChurchProduction/sunday-livestream/compare/v0.6.3...v0.6.4
