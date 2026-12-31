@@ -130,7 +130,7 @@ Requires **Node.js 20+** (e.g., via `fnm` or `brew install node` on macOS). Step
 When running the **Release** workflow for a non-prerelease version, GitHub Actions automatically deploys both the Cloudflare Worker (`.github/workflows/deploy.yml`) and the Framer Code Component (`.github/workflows/deploy-framer.yml`).
 
 * **[GitHub Actions Secrets](https://github.com/LoveChurchProduction/sunday-livestream/settings/secrets/actions):**
-  * `RELEASE_APP_ID`: App ID of your org GitHub App (`Contents: Read & Write`, added to `Protect Main` bypass list so `release.yml` can push release commits/tags).
+  * `RELEASE_APP_CLIENT_ID`: Client ID of your org GitHub App (`Contents: Read & Write`, added to `Protect Main` bypass list so `release.yml` can push release commits/tags).
   * `RELEASE_APP_PRIVATE_KEY`: Private key `.pem` contents for the release GitHub App.
   * `CLOUDFLARE_API_TOKEN`: Scoped Cloudflare API Token (`Account Settings: Read`, `Workers Scripts: Edit`, `Workers Tail: Read`).
   * `FRAMER_PROJECT_URL`: Your Framer project URL (`https://framer.com/projects/...`).
